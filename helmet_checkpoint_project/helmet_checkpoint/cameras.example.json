@@ -1,0 +1,18 @@
+[
+  {
+    "id": "CAM_01",
+    "name": "กล้อง Notebook",
+    "location": "กล้องคอมพิวเตอร์",
+    "source": 0,
+    "enabled": true,
+    "cooldown": 8
+  },
+  {
+    "id": "CAM_02",
+    "name": "กล้อง CCTV",
+    "location": "ระบุจุดติดตั้งจริง",
+    "source": "rtsp://USERNAME:PASSWORD@CAMERA_IP:554/STREAM_PATH",
+    "enabled": false,
+    "cooldown": 8
+  }
+]
