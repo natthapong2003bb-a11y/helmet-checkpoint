@@ -1,0 +1,6 @@
+[
+  {"id":"CAM_01","name":"ประตูทางเข้า","location":"ระบุจุดติดตั้งจริง","source":0,"enabled":false,"cooldown":8},
+  {"id":"CAM_02","name":"จุดตรวจ 2","location":"ระบุจุดติดตั้งจริง","source":1,"enabled":false,"cooldown":8},
+  {"id":"CAM_03","name":"จุดตรวจ 3","location":"ระบุจุดติดตั้งจริง","source":2,"enabled":false,"cooldown":8},
+  {"id":"CAM_04","name":"จุดตรวจ 4","location":"ระบุจุดติดตั้งจริง","source":3,"enabled":false,"cooldown":8}
+]

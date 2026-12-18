@@ -1,0 +1,75 @@
+import os
+from flask import Flask, jsonify, request, session
+from flask_sqlalchemy import SQLAlchemy
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from dotenv import load_dotenv
+from pathlib import Path
+from .config import Config
+from .services.logging_service import setup_logging
+
+db = SQLAlchemy()
+limiter = Limiter(key_func=get_remote_address, default_limits=[])
+
+def create_app(test_config=None):
+    load_dotenv()
+    app = Flask(__name__, static_folder="../static", template_folder="../templates")
+    app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
+    Path("data/db").mkdir(parents=True, exist_ok=True)
+    Path(app.config["EVIDENCE_DIR"]).mkdir(parents=True, exist_ok=True)
+    Path(app.config["LOG_DIR"]).mkdir(parents=True, exist_ok=True)
+    Path(app.config["BACKUP_DIR"]).mkdir(parents=True, exist_ok=True)
+    setup_logging(app.config["LOG_DIR"])
+    db.init_app(app)
+    limiter.init_app(app)
+
+    from . import models
+    from .api.auth import auth_bp
+    from .api.dashboard import dashboard_bp
+    from .api.cameras import cameras_bp
+    from .api.history import history_bp
+    from .api.admin import admin_bp
+    from .api.events import events_bp
+    app.register_blueprint(auth_bp, url_prefix="/api")
+    app.register_blueprint(dashboard_bp, url_prefix="/api")
+    app.register_blueprint(cameras_bp, url_prefix="/api")
+    app.register_blueprint(history_bp, url_prefix="/api")
+    app.register_blueprint(admin_bp, url_prefix="/api")
+    app.register_blueprint(events_bp, url_prefix="/api")
+
+    @app.get("/")
+    def index():
+        from flask import render_template
+        return render_template("index.html")
+
+    @app.get("/health")
+    def health():
+        return jsonify({"status": "ok", "service": "helmet-checkpoint"})
+
+    @app.before_request
+    def csrf_check():
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.endpoint not in ("auth.login",):
+            token = session.get("csrf_token")
+            supplied = request.headers.get("X-CSRF-Token")
+            if not token or supplied != token:
+                return jsonify({"error": "คำขอไม่ผ่านการตรวจสอบความปลอดภัย กรุณาโหลดหน้าเว็บใหม่"}), 400
+
+    @app.after_request
+    def security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=()"
+        response.headers["Content-Security-Policy"] = "default-src 'self' data: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'"
+        response.headers["Cache-Control"] = "no-store" if request.path.startswith("/api") else "no-cache"
+        return response
+
+    with app.app_context():
+        db.create_all()
+        from .services.user_service import ensure_initial_users
+        ensure_initial_users()
+    from .services.camera_manager import camera_manager
+    camera_manager.load(app)
+    return app
