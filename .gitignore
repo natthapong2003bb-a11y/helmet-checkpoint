@@ -14,13 +14,13 @@ env/
 .env.*
 !.env.example
 
-# Runtime data (keep configuration templates in Git)
+# Runtime data (keep configuration templates and model files in Git)
 *.db
 *.sqlite
 *.sqlite3
-data/evidence/
-data/logs/
-data/backups/
+**/data/evidence/
+**/data/logs/
+**/data/backups/
 
 # Local editor / operating system files
 .vscode/

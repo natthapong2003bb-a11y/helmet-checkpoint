@@ -1,46 +1,42 @@
 # Helmet Checkpoint
 
-ระบบตรวจจับการสวมหมวกนิรภัยสำหรับรถจักรยานยนต์ด้วย Python, Flask, OpenCV และ YOLOv8
+ระบบต้นแบบตรวจจับการไม่สวมหมวกนิรภัยสำหรับผู้ขับขี่รถจักรยานยนต์ ด้วย Python, Flask, OpenCV และ YOLOv8
 
-โครงการต้นแบบเพื่อการศึกษา ปัจจุบันเตรียมเชื่อมต่อกล้อง CCTV จำนวน 1 ตัวก่อน และสามารถขยายจำนวนกล้องภายหลังได้
+โครงการนี้เริ่มจากกล้อง CCTV 1 ตัวก่อน และแยกการเปิดกล้องไปทำบนเครื่องที่เข้าถึงกล้องได้จริงผ่าน **Camera Agent** เพราะ Render ไม่สามารถเปิดกล้อง USB ของ Notebook หรือเข้าถึงเครือข่าย LAN ส่วนตัวของผู้ใช้โดยตรงได้
 
 ## โครงสร้าง Repository
 
-- `helmet_checkpoint_project/helmet_checkpoint/` — แอปพลิเคชันหลักที่ใช้ Deploy บน Render
-- `helmet_camera_addon/` — ไฟล์เสริมและเครื่องมือทดสอบกล้อง (อยู่ระหว่างรวมเข้ากับแอปหลัก)
-- `best.pt`, `yolov8n.pt` — ไฟล์โมเดลที่อยู่ระดับ Repository เดิม รอจัดตำแหน่งและตรวจสอบการใช้งาน
-- `app.py`, `detect_helmet_only.py`, `logger.py`, `overlay.py` — สคริปต์ทดลองรุ่นก่อน เก็บไว้ระหว่างตรวจสอบ ไม่ใช่จุดเริ่มต้นของแอป Flask หลัก
-- `docs/` — เอกสารโครงการและคู่มือ (กำลังจัดระเบียบ)
+- `helmet_checkpoint_project/helmet_checkpoint/` — เว็บแอป Flask ที่ Deploy บน Render
+- `helmet_checkpoint_project/camera_agent/` — โปรแกรม Camera Agent สำหรับเปิดกล้องและประมวลผลบนเครื่องภายใน
+- `helmet_checkpoint_project/helmet_checkpoint/data/model/best.pt` — โมเดล YOLO ที่เว็บแอปและ Agent ใช้ร่วมกัน
+- `.github/workflows/tests.yml` — ชุดทดสอบอัตโนมัติบน GitHub Actions
+- สคริปต์ทดลองรุ่นก่อนที่ Root — เก็บไว้ระหว่างตรวจสอบ ไม่ใช่จุดเริ่มต้นของแอป Flask หลัก
 
-## แอปหลัก
+## การติดตั้งและทดสอบ
 
-โฟลเดอร์แอปหลักคือ `helmet_checkpoint_project/helmet_checkpoint/`
+ดูคู่มือติดตั้งเว็บแอปที่ [README ของแอปหลัก](helmet_checkpoint_project/helmet_checkpoint/README.md) และคู่มือ Camera Agent ที่ [README ของ Camera Agent](helmet_checkpoint_project/camera_agent/README.md)
 
-ดูคู่มือติดตั้งและใช้งานได้ที่ [README ของแอปหลัก](helmet_checkpoint_project/helmet_checkpoint/README.md)
+## กล้อง
 
-## การตั้งค่ากล้อง
+- ใช้ `CAM_01` เพียงตัวเดียวในรุ่นปัจจุบัน
+- Camera Agent ต้องทำงานบน Notebook/PC ที่เชื่อมต่อกับกล้อง USB หรืออยู่ในเครือข่ายเดียวกับ CCTV/NVR
+- ตั้งแหล่งภาพในเครื่อง Agent ผ่าน `CAMERA_SOURCE` เช่น `0` สำหรับ Webcam หรือ RTSP URL ที่ผู้ดูแลกล้องให้มา
+- Agent ส่ง Heartbeat และภาพหลักฐานเมื่อพบ `no_helmet` ไปยัง Render ผ่าน HTTPS
+- รุ่นนี้ส่งภาพเหตุการณ์ ไม่ใช่ Live Video ต่อเนื่อง
 
-ไฟล์ตั้งค่ากล้องหลัก:
+**ห้าม Commit รหัสผ่าน, Secret Key, Camera Agent Token หรือ RTSP URL ที่มี Credential ลง GitHub** ให้เก็บไว้ใน Environment Variables เท่านั้น
 
-`helmet_checkpoint_project/helmet_checkpoint/data/cameras.json`
-
-ปัจจุบันให้เตรียมกล้องเพียง 1 ตัวก่อน ต้องใส่ RTSP URL ที่ถูกต้องจากผู้ดูแลกล้องก่อนเปิดใช้งานจริง
-
-**อย่า Commit RTSP URL ที่มีชื่อผู้ใช้หรือรหัสผ่านจริงลง GitHub** ให้เก็บข้อมูลลับไว้ใน Environment Variables หรือไฟล์ตั้งค่าภายในเครื่องที่ไม่ถูกติดตามโดย Git
-
-ข้อควรทราบ: กล้อง USB ที่ต่อกับ Notebook ไม่สามารถถูกเปิดจาก Render โดยตรงได้ ส่วนกล้อง CCTV ต้องสามารถเข้าถึงได้จากเครื่องที่รัน Camera Agent/บริการประมวลผล
-
-## การ Deploy
+## Render
 
 Render ใช้ Root Directory:
 
 `helmet_checkpoint_project/helmet_checkpoint/`
 
-ห้ามย้ายหรือเปลี่ยนชื่อโฟลเดอร์นี้โดยไม่แก้การตั้งค่า Render ให้สอดคล้องกัน
+Service ปัจจุบัน Deploy จาก Branch `main` เท่านั้น การแก้ไขใน Pull Request จะยังไม่กระทบ Production จนกว่าจะผ่านการทดสอบและ Merge
 
 ## ข้อควรระวัง
 
-- ตรวจสอบการทำงานบน Branch แยกก่อน Merge เข้า `main`
-- ห้ามลบไฟล์โมเดลหรือข้อมูลหลักฐานโดยไม่ตรวจสอบการอ้างอิง
-- ห้ามใส่รหัสผ่าน, Secret Key หรือ RTSP credential ลงใน Repository
-- ระบบเป็นต้นแบบเพื่อการศึกษา ผลตรวจจับอาจผิดพลาด ต้องทดสอบกับภาพจากกล้องจริงก่อนใช้งาน
+- ต้องตรวจสอบผลทดสอบ GitHub Actions ก่อน Merge
+- Render Free filesystem อาจไม่เหมาะกับการเก็บฐานข้อมูลและภาพหลักฐานถาวร ต้องยืนยันวิธีจัดเก็บข้อมูลก่อนใช้งานจริง
+- ผลตรวจจับ AI อาจผิดพลาดจากแสง มุมกล้อง การบัง และความละเอียดภาพ จึงต้องทดสอบกับกล้องจริงก่อนนำไปใช้
+- ระบบเป็นต้นแบบเพื่อการศึกษา ไม่ใช่ระบบตัดสินความผิดหรือระบุตัวบุคคล

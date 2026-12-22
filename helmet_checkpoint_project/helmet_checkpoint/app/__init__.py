@@ -1,9 +1,12 @@
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from pathlib import Path
 from flask import Flask, jsonify, request, session
 from flask_sqlalchemy import SQLAlchemy
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from dotenv import load_dotenv
 from .config import Config
 from .services.logging_service import setup_logging
 
@@ -12,7 +15,6 @@ limiter = Limiter(key_func=get_remote_address, default_limits=[])
 
 
 def create_app(test_config=None):
-    load_dotenv()
     app = Flask(__name__, static_folder="../static", template_folder="../templates")
     app.config.from_object(Config)
     if test_config:
