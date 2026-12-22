@@ -8,7 +8,7 @@
 
 - `helmet_checkpoint_project/helmet_checkpoint/` — เว็บแอป Flask ที่ Deploy บน Render
 - `helmet_checkpoint_project/camera_agent/` — โปรแกรม Camera Agent สำหรับเปิดกล้องและประมวลผลบนเครื่องภายใน
-- `helmet_checkpoint_project/helmet_checkpoint/data/model/best.pt` — โมเดล YOLO ที่เว็บแอปและ Agent ใช้ร่วมกัน
+- `helmet_checkpoint_project/helmet_checkpoint/data/model/best.pt` — โมเดล YOLO ที่ Camera Agent ใช้ประมวลผล
 - `.github/workflows/tests.yml` — ชุดทดสอบอัตโนมัติบน GitHub Actions
 - สคริปต์ทดลองรุ่นก่อนที่ Root — เก็บไว้ระหว่างตรวจสอบ ไม่ใช่จุดเริ่มต้นของแอป Flask หลัก
 
