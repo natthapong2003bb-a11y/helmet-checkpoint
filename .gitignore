@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data (keep configuration templates in Git)
+*.db
+*.sqlite
+*.sqlite3
+data/evidence/
+data/logs/
+data/backups/
+
+# Local editor / operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary exports and archives
+*.tmp
+*.bak
