@@ -11,6 +11,7 @@ def configured_path(name, default):
 
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "development-only-change-this-secret")
+    CAMERA_AGENT_TOKEN = os.getenv("CAMERA_AGENT_TOKEN", "")
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "DATABASE_URL",
         f"sqlite:///{(DATA_DIR / 'db' / 'helmet.db').as_posix()}",

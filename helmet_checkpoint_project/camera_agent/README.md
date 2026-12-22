@@ -1,0 +1,48 @@
+# Helmet Checkpoint Camera Agent
+
+Camera Agent runs on a computer that can physically access the camera (for example, the Notebook webcam or a CCTV/NVR on the same LAN). It performs YOLO inference locally and sends helmet-violation events and JPEG evidence to the hosted Flask API. Render cannot directly open a camera connected to your Notebook or private LAN.
+
+## 1. Install
+
+Use Python 3.10 or 3.11, then run:
+
+```bash
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# macOS/Linux:
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## 2. Configure environment variables
+
+Set these variables on the computer running the camera:
+
+- `SERVER_URL`: the hosted site URL, for example `https://helmet-checkpoint-v2.onrender.com`
+- `CAMERA_AGENT_TOKEN`: copy the value of the same key from Render Dashboard > Environment. Do not commit or share it.
+- `CAMERA_ID`: `CAM_01`
+- `CAMERA_SOURCE`: `0` for the local webcam, or the RTSP URL supplied by the CCTV/NVR administrator.
+- `MODEL_PATH`: optional; defaults to the model included at `helmet_checkpoint/data/model/best.pt`.
+
+For PowerShell, set values for the current terminal session:
+
+```powershell
+$env:SERVER_URL="https://helmet-checkpoint-v2.onrender.com"
+$env:CAMERA_AGENT_TOKEN="paste-token-from-render-environment"
+$env:CAMERA_ID="CAM_01"
+$env:CAMERA_SOURCE="0"
+python agent.py
+```
+
+For CCTV, replace `CAMERA_SOURCE` with the RTSP address. Keep the RTSP username and password in the local terminal environment only; never commit them or paste them into chat.
+
+## 3. What it does
+
+- Opens the camera on the Agent computer.
+- Runs YOLO locally; the hosted Render service does not need direct access to the camera network.
+- Sends a heartbeat every 5 seconds.
+- Sends a JPEG evidence image when a `no_helmet` event is detected, with an 8-second default cooldown per tracked person.
+- Events are stored in the hosted app database and evidence directory.
+
+The current Agent sends event snapshots, not a continuous live video stream. Live streaming through the website is a separate feature and is not enabled by this integration.

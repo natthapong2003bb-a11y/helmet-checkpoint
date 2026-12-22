@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 from flask import Flask, jsonify, request, session
 from flask_sqlalchemy import SQLAlchemy
@@ -34,6 +33,7 @@ def create_app(test_config=None):
     from .api.history import history_bp
     from .api.admin import admin_bp
     from .api.events import events_bp
+    from .api.agent import agent_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(dashboard_bp, url_prefix="/api")
@@ -41,6 +41,7 @@ def create_app(test_config=None):
     app.register_blueprint(history_bp, url_prefix="/api")
     app.register_blueprint(admin_bp, url_prefix="/api")
     app.register_blueprint(events_bp, url_prefix="/api")
+    app.register_blueprint(agent_bp, url_prefix="/api")
 
     @app.get("/")
     def index():
@@ -54,11 +55,16 @@ def create_app(test_config=None):
             status="ok",
             service="helmet-checkpoint",
             model_file_present=model_path.is_file(),
+            camera_agent_configured=bool(app.config.get("CAMERA_AGENT_TOKEN")),
         )
 
     @app.before_request
     def csrf_check():
-        if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.endpoint not in ("auth.login",):
+        agent_endpoints = ("agent.heartbeat", "agent.receive_event")
+        if (
+            request.method in ("POST", "PUT", "PATCH", "DELETE")
+            and request.endpoint not in ("auth.login", *agent_endpoints)
+        ):
             token = session.get("csrf_token")
             supplied = request.headers.get("X-CSRF-Token")
             if not token or supplied != token:
