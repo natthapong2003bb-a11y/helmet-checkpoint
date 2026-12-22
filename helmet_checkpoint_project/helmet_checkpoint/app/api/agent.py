@@ -1,7 +1,6 @@
 import base64
 import binascii
 import hmac
-import json
 import math
 import uuid
 from datetime import datetime, timezone
@@ -49,15 +48,19 @@ def heartbeat():
     parsed, error = parse_agent_request()
     if error:
         return error
-    payload, config = parsed
+    payload, _config = parsed
+    agent_state = str(payload.get("status", "online")).lower()
+    if agent_state not in ("online", "offline"):
+        return jsonify(error="status ต้องเป็น online หรือ offline"), 400
+    online = agent_state == "online"
     camera_manager.update_agent_status(payload["camera_id"], {
-        "online": True,
+        "online": online,
         "fps": 0,
         "last_frame": datetime.now(timezone.utc).isoformat(),
         "reconnects": 0,
-        "message": "Camera Agent เชื่อมต่อแล้ว",
+        "message": "Camera Agent เชื่อมต่อแล้ว" if online else "Camera Agent แจ้งว่ากล้องออฟไลน์",
     })
-    publish({"type": "camera_status", "camera_id": payload["camera_id"], "status": "online"})
+    publish({"type": "camera_status", "camera_id": payload["camera_id"], "status": agent_state})
     return jsonify(ok=True, camera_id=payload["camera_id"])
 
 

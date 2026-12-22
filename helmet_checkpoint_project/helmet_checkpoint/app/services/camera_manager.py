@@ -140,6 +140,7 @@ class CameraManager:
 
     def status(self):
         output = []
+        now = datetime.now(timezone.utc)
         for camera_id, config in self.configs.items():
             worker = self.workers.get(camera_id)
             if worker:
@@ -149,6 +150,16 @@ class CameraManager:
                     "online": False, "fps": 0, "last_frame": None,
                     "reconnects": 0, "message": "รอการเชื่อมต่อ Camera Agent",
                 }))
+                last_frame = state.get("last_frame")
+                if state.get("online") and last_frame:
+                    try:
+                        last_seen = datetime.fromisoformat(last_frame)
+                        if last_seen.tzinfo is None:
+                            last_seen = last_seen.replace(tzinfo=timezone.utc)
+                        if (now - last_seen).total_seconds() > 20:
+                            state.update(online=False, message="Camera Agent ขาดการติดต่อ")
+                    except (TypeError, ValueError):
+                        state.update(online=False, message="เวลา Heartbeat ไม่ถูกต้อง")
             else:
                 state = {"online": False, "fps": 0, "last_frame": None,
                          "reconnects": 0, "message": "ปิดใช้งาน"}

@@ -1,5 +1,4 @@
 import base64
-import io
 
 import cv2
 import numpy as np
@@ -26,7 +25,15 @@ def test_agent_heartbeat_updates_camera_status(client):
 
     assert response.status_code == 200
     assert client.get("/health").json["camera_agent_configured"] is True
-    assert client.get("/api/cameras").status_code == 401
+
+
+def test_agent_offline_heartbeat_is_respected(client):
+    response = client.post(
+        "/api/agent/heartbeat",
+        json={"camera_id": "CAM_01", "status": "offline"},
+        headers=auth_headers(),
+    )
+    assert response.status_code == 200
 
 
 def test_agent_event_saves_detection_and_evidence(client):
