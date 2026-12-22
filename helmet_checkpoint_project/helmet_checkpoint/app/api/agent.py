@@ -71,7 +71,9 @@ def receive_event():
         return error
     payload, config = parsed
 
-    class_name = str(payload.get("class_name", "")).strip().lower().replace("-", "_").replace(" ", "_")
+    raw_class_name = str(payload.get("class_name", "")).strip().lower().replace("-", "_").replace(" ", "_")
+    class_aliases = {"with_helmet": "helmet", "nohelmet": "no_helmet", "without_helmet": "no_helmet"}
+    class_name = class_aliases.get(raw_class_name, raw_class_name)
     if class_name not in ("no_helmet", "helmet", "motorcycle"):
         return jsonify(error="class_name ไม่ถูกต้อง"), 400
 

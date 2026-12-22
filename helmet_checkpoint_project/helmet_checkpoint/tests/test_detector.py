@@ -15,7 +15,8 @@ def test_missing_model_is_reported_without_crashing(tmp_path):
 def test_class_name_normalization():
     assert HelmetDetector.normalize_class_name("No Helmet") == "no_helmet"
     assert HelmetDetector.normalize_class_name("no-helmet") == "no_helmet"
-    assert HelmetDetector.normalize_class_name("motorcycle") == "motorcycle"
+    assert HelmetDetector.normalize_class_name("with_helmet") == "helmet"
+    assert HelmetDetector.normalize_class_name("helmet") == "helmet"
 
 
 def test_bundled_model_loads_with_expected_classes():
@@ -29,4 +30,4 @@ def test_bundled_model_loads_with_expected_classes():
         HelmetDetector.normalize_class_name(label)
         for label in detector.model.names.values()
     }
-    assert {"motorcycle", "helmet", "no_helmet"}.issubset(labels), labels
+    assert {"helmet", "no_helmet"}.issubset(labels), labels

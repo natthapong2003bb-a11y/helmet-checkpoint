@@ -58,3 +58,22 @@ def test_agent_event_saves_detection_and_evidence(client):
         assert row is not None
         assert row.class_name == "no_helmet"
         assert row.evidence_path
+
+
+def test_agent_accepts_model_with_helmet_label(client):
+    response = client.post(
+        "/api/agent/events",
+        json={
+            "camera_id": "CAM_01",
+            "class_name": "with_helmet",
+            "confidence": 0.94,
+            "track_id": "person-2",
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 201
+    with client.application.app_context():
+        row = db.session.get(Detection, response.json["id"])
+        assert row.class_name == "helmet"
+        assert row.evidence_path is None

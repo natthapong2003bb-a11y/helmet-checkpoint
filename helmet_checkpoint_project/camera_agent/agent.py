@@ -9,7 +9,13 @@ from ultralytics import YOLO
 
 
 def class_name(value):
-    return str(value).strip().lower().replace("-", "_").replace(" ", "_")
+    name = str(value).strip().lower().replace("-", "_").replace(" ", "_")
+    aliases = {
+        "with_helmet": "helmet",
+        "nohelmet": "no_helmet",
+        "without_helmet": "no_helmet",
+    }
+    return aliases.get(name, name)
 
 
 def camera_source():
@@ -71,23 +77,26 @@ def main():
             names = result.names
             for box in result.boxes:
                 label = class_name(names[int(box.cls[0])])
-                if label not in ("no_helmet", "nohelmet", "without_helmet"):
+                if label not in ("no_helmet", "helmet"):
                     continue
+
                 track_id = int(box.id[0]) if box.id is not None else None
-                key = str(track_id) if track_id is not None else label
+                key = f"{label}:{track_id if track_id is not None else label}"
                 if now - last_sent.get(key, 0) < cooldown:
                     continue
 
-                ok, image = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
-                if not ok:
-                    continue
                 payload = {
                     "camera_id": camera_id,
-                    "class_name": "no_helmet",
+                    "class_name": label,
                     "confidence": float(box.conf[0]),
-                    "track_id": key,
-                    "image_base64": base64.b64encode(image.tobytes()).decode("ascii"),
+                    "track_id": str(track_id) if track_id is not None else "",
                 }
+                if label == "no_helmet":
+                    ok, image = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                    if not ok:
+                        continue
+                    payload["image_base64"] = base64.b64encode(image.tobytes()).decode("ascii")
+
                 response = requests.post(
                     f"{server_url}/api/agent/events",
                     json=payload,
@@ -96,7 +105,7 @@ def main():
                 )
                 response.raise_for_status()
                 last_sent[key] = now
-                print(f"ส่งเหตุการณ์ no_helmet แล้ว (confidence={payload['confidence']:.2f})")
+                print(f"ส่งเหตุการณ์ {label} แล้ว (confidence={payload['confidence']:.2f})")
     finally:
         capture.release()
 

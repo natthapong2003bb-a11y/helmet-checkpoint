@@ -35,6 +35,7 @@ class HelmetDetector:
             "nohelmet": "no_helmet",
             "without_helmet": "no_helmet",
             "no_helmet": "no_helmet",
+            "with_helmet": "helmet",
         }
         return aliases.get(name, name)
 
