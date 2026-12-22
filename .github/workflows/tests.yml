@@ -13,6 +13,8 @@ jobs:
     defaults:
       run:
         working-directory: helmet_checkpoint_project/helmet_checkpoint
+    env:
+      PYTHONPATH: .
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -22,7 +24,11 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: helmet_checkpoint_project/helmet_checkpoint/requirements.txt
-      - name: Install dependencies
+      - name: Install CPU-only PyTorch
+        run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - name: Install application dependencies
         run: pip install -r requirements.txt
+      - name: Compile Camera Agent
+        run: python -m compileall -q ../camera_agent
       - name: Run tests
         run: pytest -q
