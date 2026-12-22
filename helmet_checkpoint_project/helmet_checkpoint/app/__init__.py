@@ -1,15 +1,16 @@
 import os
+from pathlib import Path
 from flask import Flask, jsonify, request, session
 from flask_sqlalchemy import SQLAlchemy
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from dotenv import load_dotenv
-from pathlib import Path
 from .config import Config
 from .services.logging_service import setup_logging
 
 db = SQLAlchemy()
 limiter = Limiter(key_func=get_remote_address, default_limits=[])
+
 
 def create_app(test_config=None):
     load_dotenv()
@@ -17,10 +18,11 @@ def create_app(test_config=None):
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
-    Path("data/db").mkdir(parents=True, exist_ok=True)
-    Path(app.config["EVIDENCE_DIR"]).mkdir(parents=True, exist_ok=True)
-    Path(app.config["LOG_DIR"]).mkdir(parents=True, exist_ok=True)
-    Path(app.config["BACKUP_DIR"]).mkdir(parents=True, exist_ok=True)
+
+    Path(app.config["DATA_DIR"], "db").mkdir(parents=True, exist_ok=True)
+    for key in ("EVIDENCE_DIR", "LOG_DIR", "BACKUP_DIR"):
+        Path(app.config[key]).mkdir(parents=True, exist_ok=True)
+
     setup_logging(app.config["LOG_DIR"])
     db.init_app(app)
     limiter.init_app(app)
@@ -32,6 +34,7 @@ def create_app(test_config=None):
     from .api.history import history_bp
     from .api.admin import admin_bp
     from .api.events import events_bp
+
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(dashboard_bp, url_prefix="/api")
     app.register_blueprint(cameras_bp, url_prefix="/api")
@@ -46,7 +49,12 @@ def create_app(test_config=None):
 
     @app.get("/health")
     def health():
-        return jsonify({"status": "ok", "service": "helmet-checkpoint"})
+        model_path = Path(app.config["MODEL_PATH"])
+        return jsonify(
+            status="ok",
+            service="helmet-checkpoint",
+            model_file_present=model_path.is_file(),
+        )
 
     @app.before_request
     def csrf_check():
@@ -54,7 +62,7 @@ def create_app(test_config=None):
             token = session.get("csrf_token")
             supplied = request.headers.get("X-CSRF-Token")
             if not token or supplied != token:
-                return jsonify({"error": "คำขอไม่ผ่านการตรวจสอบความปลอดภัย กรุณาโหลดหน้าเว็บใหม่"}), 400
+                return jsonify(error="คำขอไม่ผ่านการตรวจสอบความปลอดภัย กรุณาโหลดหน้าเว็บใหม่"), 400
 
     @app.after_request
     def security_headers(response):
@@ -70,6 +78,7 @@ def create_app(test_config=None):
         db.create_all()
         from .services.user_service import ensure_initial_users
         ensure_initial_users()
+
     from .services.camera_manager import camera_manager
     camera_manager.load(app)
     return app
