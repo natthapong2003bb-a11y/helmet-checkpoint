@@ -9,13 +9,29 @@ def configured_path(name, default):
     return Path(os.getenv(name, str(default))).expanduser().resolve()
 
 
+def database_uri():
+    uri = os.getenv("DATABASE_URL", "").strip()
+    if not uri:
+        return f"sqlite:///{(DATA_DIR / 'db' / 'helmet.db').as_posix()}"
+    # Render/Supabase commonly provide postgres:// or postgresql:// URLs.
+    # Explicitly select psycopg 3 so SQLAlchemy can load the PostgreSQL driver.
+    if uri.startswith("postgres://"):
+        uri = uri.replace("postgres://", "postgresql+psycopg://", 1)
+    elif uri.startswith("postgresql://"):
+        uri = uri.replace("postgresql://", "postgresql+psycopg://", 1)
+    return uri
+
+
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "development-only-change-this-secret")
     CAMERA_AGENT_TOKEN = os.getenv("CAMERA_AGENT_TOKEN", "")
-    SQLALCHEMY_DATABASE_URI = os.getenv(
-        "DATABASE_URL",
-        f"sqlite:///{(DATA_DIR / 'db' / 'helmet.db').as_posix()}",
-    )
+    GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
+    GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "https://helmet-checkpoint-v2.onrender.com/api/google-drive/callback")
+    GOOGLE_TOKEN_ENCRYPTION_KEY = os.getenv("GOOGLE_TOKEN_ENCRYPTION_KEY", "")
+    EVIDENCE_CLEANUP_TOKEN = os.getenv("EVIDENCE_CLEANUP_TOKEN", "")
+    SQLALCHEMY_DATABASE_URI = database_uri()
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

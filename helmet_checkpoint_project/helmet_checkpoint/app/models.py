@@ -36,3 +36,18 @@ class WebEvent(db.Model):
     event_type = db.Column(db.String(30), nullable=False)
     payload = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=now_utc)
+
+
+class DriveCredential(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    encrypted_credentials = db.Column(db.Text, nullable=False)
+    connected_at = db.Column(db.DateTime(timezone=True), default=now_utc, nullable=False)
+
+
+class EvidenceAsset(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    detection_id = db.Column(db.Integer, db.ForeignKey('detection.id'), nullable=False, index=True)
+    drive_file_id = db.Column(db.String(200), unique=True, nullable=False)
+    drive_file_name = db.Column(db.String(255))
+    uploaded_at = db.Column(db.DateTime(timezone=True), default=now_utc, nullable=False, index=True)
+    deleted_at = db.Column(db.DateTime(timezone=True))

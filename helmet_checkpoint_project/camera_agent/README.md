@@ -42,7 +42,7 @@ For CCTV, replace `CAMERA_SOURCE` with the RTSP address. Keep the RTSP username 
 - Opens the camera on the Agent computer.
 - Runs YOLO locally; the hosted Render service does not need direct access to the camera network.
 - Sends a heartbeat every 5 seconds.
-- Sends a JPEG evidence image when a `no_helmet` event is detected, with an 8-second default cooldown per tracked person.
-- Events are stored in the hosted app database and evidence directory.
+- Sends a JPEG evidence image only for `no_helmet` events; the default cooldown is 10 seconds per tracked person (override with `EVENT_COOLDOWN`).
+- Event metadata is stored in the hosted app database. `no_helmet` evidence images are uploaded to the connected Google Drive; images are not stored on Render's temporary local filesystem.
 
 The current Agent sends event snapshots, not a continuous live video stream. Live streaming through the website is a separate feature and is not enabled by this integration.

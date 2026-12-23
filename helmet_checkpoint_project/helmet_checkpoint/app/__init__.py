@@ -36,6 +36,7 @@ def create_app(test_config=None):
     from .api.admin import admin_bp
     from .api.events import events_bp
     from .api.agent import agent_bp
+    from .api.google_drive import google_drive_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(dashboard_bp, url_prefix="/api")
@@ -44,6 +45,7 @@ def create_app(test_config=None):
     app.register_blueprint(admin_bp, url_prefix="/api")
     app.register_blueprint(events_bp, url_prefix="/api")
     app.register_blueprint(agent_bp, url_prefix="/api")
+    app.register_blueprint(google_drive_bp, url_prefix="/api")
 
     @app.get("/")
     def index():
@@ -62,7 +64,7 @@ def create_app(test_config=None):
 
     @app.before_request
     def csrf_check():
-        agent_endpoints = ("agent.heartbeat", "agent.receive_event")
+        agent_endpoints = ("agent.heartbeat", "agent.receive_event", "google_drive.cleanup")
         if (
             request.method in ("POST", "PUT", "PATCH", "DELETE")
             and request.endpoint not in ("auth.login", *agent_endpoints)
