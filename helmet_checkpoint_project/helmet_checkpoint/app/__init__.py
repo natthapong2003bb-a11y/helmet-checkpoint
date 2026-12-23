@@ -36,6 +36,7 @@ def create_app(test_config=None):
     from .api.admin import admin_bp
     from .api.events import events_bp
     from .api.agent import agent_bp
+    from .api.google_drive import google_drive_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(dashboard_bp, url_prefix="/api")
@@ -44,6 +45,7 @@ def create_app(test_config=None):
     app.register_blueprint(admin_bp, url_prefix="/api")
     app.register_blueprint(events_bp, url_prefix="/api")
     app.register_blueprint(agent_bp, url_prefix="/api")
+    app.register_blueprint(google_drive_bp, url_prefix="/api")
 
     @app.get("/")
     def index():
