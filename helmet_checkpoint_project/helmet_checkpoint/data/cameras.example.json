@@ -6,6 +6,6 @@
     "mode": "agent",
     "source": "agent://CAM_01",
     "enabled": true,
-    "cooldown": 8
+    "cooldown": 10
   }
 ]
