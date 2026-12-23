@@ -9,3 +9,7 @@ psutil==7.0.0
 pytest==8.4.1
 waitress==3.0.2
 requests==2.32.4
+google-auth==2.40.3
+google-auth-oauthlib==1.2.2
+google-api-python-client==2.176.0
+cryptography==45.0.5
