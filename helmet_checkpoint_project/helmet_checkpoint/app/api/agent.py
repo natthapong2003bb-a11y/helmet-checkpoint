@@ -12,6 +12,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from .. import db
 from ..models import Detection
+from ..services.google_drive import upload_evidence
 from ..services.camera_manager import camera_manager
 from ..services.event_bus import publish
 
@@ -85,6 +86,7 @@ def receive_event():
         return jsonify(error="confidence ต้องอยู่ระหว่าง 0 ถึง 1"), 400
 
     evidence_path = None
+    evidence_bytes = None
     encoded_image = payload.get("image_base64")
     if encoded_image:
         try:
@@ -96,12 +98,9 @@ def receive_event():
         image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
         if image is None:
             return jsonify(error="ไฟล์ภาพไม่ใช่ภาพที่รองรับ"), 400
-        folder = Path(current_app.config["EVIDENCE_DIR"]) / payload["camera_id"]
-        folder.mkdir(parents=True, exist_ok=True)
-        evidence_file = folder / f"agent_{uuid.uuid4().hex}.jpg"
-        if not cv2.imwrite(str(evidence_file), image):
-            return jsonify(error="บันทึกภาพหลักฐานไม่สำเร็จ"), 500
-        evidence_path = str(evidence_file)
+        if class_name != "no_helmet":
+            return jsonify(error="ระบบรับภาพหลักฐานเฉพาะเหตุการณ์ no_helmet เท่านั้น"), 400
+        evidence_bytes = raw
     elif class_name == "no_helmet":
         return jsonify(error="เหตุการณ์ no_helmet ต้องแนบ image_base64 เพื่อเก็บหลักฐาน"), 400
 
@@ -115,11 +114,14 @@ def receive_event():
     )
     try:
         db.session.add(row)
+        db.session.flush()
+        if class_name == "no_helmet":
+            upload_evidence(evidence_bytes, detection_id=row.id, camera_id=payload["camera_id"], track_id=payload.get("track_id"))
         db.session.commit()
     except Exception:
         db.session.rollback()
-        current_app.logger.exception("บันทึกเหตุการณ์จาก Camera Agent ไม่สำเร็จ")
-        return jsonify(error="บันทึกเหตุการณ์ไม่สำเร็จ"), 500
+        current_app.logger.exception("บันทึกเหตุการณ์หรืออัปโหลดภาพหลักฐานไป Google Drive ไม่สำเร็จ")
+        return jsonify(error="บันทึกเหตุการณ์หรืออัปโหลดภาพไป Google Drive ไม่สำเร็จ ตรวจสอบการเชื่อมต่อ Google Drive"), 503
 
     camera_manager.update_agent_status(payload["camera_id"], {
         "online": True,
