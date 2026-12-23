@@ -2,9 +2,7 @@ import base64
 import binascii
 import hmac
 import math
-import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -85,7 +83,6 @@ def receive_event():
     if not math.isfinite(confidence) or not 0 <= confidence <= 1:
         return jsonify(error="confidence ต้องอยู่ระหว่าง 0 ถึง 1"), 400
 
-    evidence_path = None
     evidence_bytes = None
     encoded_image = payload.get("image_base64")
     if encoded_image:
@@ -109,19 +106,38 @@ def receive_event():
         camera_name=config.get("name"),
         class_name=class_name,
         confidence=confidence,
-        evidence_path=evidence_path,
+        evidence_path=None,
         track_id=str(payload.get("track_id") or ""),
     )
+
+    # บันทึก metadata ก่อน เพื่อให้ประวัติเหตุการณ์ไม่หายแม้ Google Drive ขัดข้อง
     try:
         db.session.add(row)
-        db.session.flush()
-        if class_name == "no_helmet":
-            upload_evidence(evidence_bytes, detection_id=row.id, camera_id=payload["camera_id"], track_id=payload.get("track_id"))
         db.session.commit()
     except Exception:
         db.session.rollback()
-        current_app.logger.exception("บันทึกเหตุการณ์หรืออัปโหลดภาพหลักฐานไป Google Drive ไม่สำเร็จ")
-        return jsonify(error="บันทึกเหตุการณ์หรืออัปโหลดภาพไป Google Drive ไม่สำเร็จ ตรวจสอบการเชื่อมต่อ Google Drive"), 503
+        current_app.logger.exception("บันทึก metadata เหตุการณ์ตรวจจับไม่สำเร็จ")
+        return jsonify(error="บันทึกข้อมูลเหตุการณ์ไม่สำเร็จ"), 503
+
+    evidence_uploaded = False
+    evidence_error = None
+    if class_name == "no_helmet":
+        try:
+            upload_evidence(
+                evidence_bytes,
+                detection_id=row.id,
+                camera_id=payload["camera_id"],
+                track_id=payload.get("track_id"),
+            )
+            db.session.commit()
+            evidence_uploaded = True
+        except Exception:
+            db.session.rollback()
+            evidence_error = "อัปโหลดภาพหลักฐานไป Google Drive ไม่สำเร็จ"
+            current_app.logger.exception(
+                "เก็บ metadata เหตุการณ์ %s แล้ว แต่อัปโหลดภาพหลักฐานไม่สำเร็จ",
+                row.id,
+            )
 
     camera_manager.update_agent_status(payload["camera_id"], {
         "online": True,
@@ -138,6 +154,9 @@ def receive_event():
         "class_name": row.class_name,
         "confidence": row.confidence,
         "occurred_at": row.occurred_at.isoformat(),
-        "image": f"/api/history/{row.id}/thumbnail" if evidence_path else None,
+        "image": None,
     })
-    return jsonify(ok=True, id=row.id), 201
+    response = {"ok": True, "id": row.id, "evidence_uploaded": evidence_uploaded}
+    if evidence_error:
+        response["evidence_error"] = evidence_error
+    return jsonify(response), 201
