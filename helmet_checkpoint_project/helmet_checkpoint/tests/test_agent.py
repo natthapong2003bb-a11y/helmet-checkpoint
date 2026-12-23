@@ -54,6 +54,7 @@ def test_agent_event_saves_detection_and_evidence(client, monkeypatch):
     )
 
     assert response.status_code == 201
+    assert response.json["evidence_uploaded"] is True
     with client.application.app_context():
         row = db.session.get(Detection, response.json["id"])
         assert row is not None
@@ -61,7 +62,40 @@ def test_agent_event_saves_detection_and_evidence(client, monkeypatch):
         assert row.evidence_path is None
 
 
-def test_agent_accepts_model_with_helmet_label(client):
+def test_agent_keeps_detection_when_drive_upload_fails(client, monkeypatch):
+    def fail_upload(*args, **kwargs):
+        raise RuntimeError("Drive unavailable")
+
+    monkeypatch.setattr("app.api.agent.upload_evidence", fail_upload)
+    image = np.zeros((32, 32, 3), dtype=np.uint8)
+    ok, encoded = cv2.imencode(".jpg", image)
+    assert ok
+    response = client.post(
+        "/api/agent/events",
+        json={
+            "camera_id": "CAM_01",
+            "class_name": "no_helmet",
+            "confidence": 0.88,
+            "track_id": "person-drive-fail",
+            "image_base64": base64.b64encode(encoded.tobytes()).decode("ascii"),
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 201
+    assert response.json["evidence_uploaded"] is False
+    assert "evidence_error" in response.json
+    with client.application.app_context():
+        row = db.session.get(Detection, response.json["id"])
+        assert row is not None
+        assert row.class_name == "no_helmet"
+
+
+def test_agent_accepts_model_with_helmet_label(client, monkeypatch):
+    def unexpected_upload(*args, **kwargs):
+        raise AssertionError("ไม่ควรอัปโหลดภาพของผู้สวมหมวก")
+
+    monkeypatch.setattr("app.api.agent.upload_evidence", unexpected_upload)
     response = client.post(
         "/api/agent/events",
         json={
