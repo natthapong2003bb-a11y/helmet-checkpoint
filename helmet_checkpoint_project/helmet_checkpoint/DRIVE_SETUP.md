@@ -8,6 +8,10 @@ Set the Google OAuth Web application Authorized redirect URI to:
 
 No JavaScript origin is required for this server-side OAuth flow.
 
+## Persistent database (required before production use)
+
+Render Free web services use an ephemeral local filesystem, so SQLite is not suitable for retaining OAuth credentials or event history across restarts. Use a managed PostgreSQL provider such as Supabase Free, then add its PostgreSQL connection string as the Render service environment variable `DATABASE_URL`. Use the provider's Session Pooler connection string when a direct IPv6 connection is not reachable from Render, require SSL, and keep the password private. The application normalizes common `postgres://` and `postgresql://` URLs to the psycopg 3 SQLAlchemy driver. SQLAlchemy creates the application tables at startup; this is suitable for the current initial schema, but future schema changes should use migrations.
+
 ## Render environment variables
 
 Set these in the Render service environment. Never commit real values:
