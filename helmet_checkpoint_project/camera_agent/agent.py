@@ -32,7 +32,7 @@ def main():
         Path(__file__).resolve().parents[1] / "helmet_checkpoint" / "data" / "model" / "best.pt",
     )).expanduser().resolve()
     confidence = float(os.getenv("DETECTION_CONFIDENCE", "0.35"))
-    cooldown = float(os.getenv("EVENT_COOLDOWN", "8"))
+    cooldown = float(os.getenv("EVENT_COOLDOWN", "10"))
 
     if not server_url or not token:
         raise SystemExit("กรุณากำหนด SERVER_URL และ CAMERA_AGENT_TOKEN ก่อนเริ่มใช้งาน")
