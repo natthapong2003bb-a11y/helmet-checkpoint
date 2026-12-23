@@ -64,7 +64,7 @@ def create_app(test_config=None):
 
     @app.before_request
     def csrf_check():
-        agent_endpoints = ("agent.heartbeat", "agent.receive_event")
+        agent_endpoints = ("agent.heartbeat", "agent.receive_event", "google_drive.cleanup")
         if (
             request.method in ("POST", "PUT", "PATCH", "DELETE")
             and request.endpoint not in ("auth.login", *agent_endpoints)
