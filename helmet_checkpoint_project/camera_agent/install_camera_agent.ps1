@@ -10,9 +10,25 @@ function Encode-UrlPart([string]$Value) {
 
 $agentDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $projectRoot = Split-Path -Parent $agentDir
-$secretDirectory = Join-Path $env:LOCALAPPDATA "HelmetCheckpoint"
+$localAppData = [Environment]::GetFolderPath("LocalApplicationData")
+if ([string]::IsNullOrWhiteSpace($localAppData) -or -not (Test-Path $localAppData)) {
+    throw "Windows LocalAppData folder was not found for the current user."
+}
+$secretDirectory = Join-Path $localAppData "HelmetCheckpoint"
 New-Item -ItemType Directory -Force -Path $secretDirectory | Out-Null
 $secretPath = Join-Path $secretDirectory "camera-agent-secrets.xml"
+
+# Verify this user can write credentials here before installing large packages.
+$writeProbe = Join-Path $secretDirectory (".write-test-" + [Guid]::NewGuid().ToString("N") + ".tmp")
+try {
+    [System.IO.File]::WriteAllText($writeProbe, "ok")
+}
+catch {
+    throw "Windows denied write access to the credential folder: $secretDirectory. Run this installer from the same signed-in Windows account without switching to another administrator account."
+}
+finally {
+    Remove-Item -LiteralPath $writeProbe -Force -ErrorAction SilentlyContinue
+}
 $taskName = "HelmetCheckpoint-CameraAgent"
 $serverUrl = "https://helmet-checkpoint-v2.onrender.com"
 $cameraId = "CAM_01"
@@ -92,12 +108,29 @@ $secrets = [pscustomobject]@{
     AgentToken = $agentToken
     Subtype = $subtype
 }
-$secrets | Export-Clixml -LiteralPath $secretPath -Force
+$tempSecretPath = Join-Path $secretDirectory ("camera-agent-secrets-" + $PID + ".tmp")
 try {
-    (Get-Item -LiteralPath $secretPath).Attributes = "Hidden"
+    Remove-Item -LiteralPath $tempSecretPath -Force -ErrorAction SilentlyContinue
+    $secrets | Export-Clixml -LiteralPath $tempSecretPath -Force
+    if (-not (Test-Path $tempSecretPath) -or (Get-Item -LiteralPath $tempSecretPath).Length -lt 10) {
+        throw "Windows did not create the encrypted credential file."
+    }
+    Move-Item -LiteralPath $tempSecretPath -Destination $secretPath -Force
+    $savedSecrets = Import-Clixml -LiteralPath $secretPath
+    if (-not $savedSecrets.CameraUsername -or -not $savedSecrets.CameraPassword -or -not $savedSecrets.AgentToken) {
+        throw "Credential verification failed after saving."
+    }
+    $savedSecrets = $null
+    try {
+        (Get-Item -LiteralPath $secretPath).Attributes = "Hidden"
+    }
+    catch {
+        Write-Host "Could not hide the local credential file; Windows encryption is still applied." -ForegroundColor Yellow
+    }
 }
 catch {
-    Write-Host "Could not hide the local credential file; Windows encryption is still applied." -ForegroundColor Yellow
+    Remove-Item -LiteralPath $tempSecretPath -Force -ErrorAction SilentlyContinue
+    throw "Could not save and verify encrypted credentials in the current Windows user's LocalAppData folder. $($_.Exception.Message)"
 }
 
 $runnerPath = Join-Path $agentDir "run_dahua_agent.ps1"
