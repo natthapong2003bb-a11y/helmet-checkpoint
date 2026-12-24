@@ -46,3 +46,18 @@ For CCTV, replace `CAMERA_SOURCE` with the RTSP address. Keep the RTSP username 
 - Event metadata is stored in the hosted app database. `no_helmet` evidence images are uploaded to the connected Google Drive; images are not stored on Render's temporary local filesystem.
 
 The current Agent sends event snapshots, not a continuous live video stream. Live streaming through the website is a separate feature and is not enabled by this integration.
+
+
+## Quick start for the Dahua CCTV (Windows)
+
+This repository is configured for one camera only: `CAM_01` at `192.168.1.108`.
+
+1. Keep the computer running the agent connected to the same router/LAN as the CCTV.
+2. Open the `camera_agent` folder and double-click `START_CAMERA.bat`.
+3. Enter the Dahua camera username, camera password, and the value of `CAMERA_AGENT_TOKEN` from Render Dashboard > Environment when prompted. These values are entered locally and must not be sent in chat or committed to GitHub.
+4. Press Enter to choose Main Stream (`0`) because that stream was verified in VLC.
+5. Keep the terminal window open while the camera is in use. Closing it stops detection.
+
+The launcher checks Python 3.10/3.11, installs the packages into a local virtual environment, and downloads `best.pt` if the model file is missing. It prefers RTSP over TCP for a more stable LAN connection.
+
+After startup, the terminal should show `Camera Agent started: CAM_01`. The website's camera status should change to online after the next heartbeat. The current agent sends detection events and evidence snapshots; it does not stream continuous live video to the website.
