@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $agentDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$secretPath = Join-Path $agentDir ".camera-agent-secrets.xml"
+$secretPath = Join-Path (Join-Path $env:LOCALAPPDATA "HelmetCheckpoint") "camera-agent-secrets.xml"
 $logDir = Join-Path $agentDir "logs"
 $logPath = Join-Path $logDir "camera-agent.log"
 $serverUrl = "https://helmet-checkpoint-v2.onrender.com"
