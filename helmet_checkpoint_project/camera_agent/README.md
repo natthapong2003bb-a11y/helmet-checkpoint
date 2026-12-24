@@ -12,17 +12,17 @@ Use the full repository ZIP or clone the repository so that both `camera_agent` 
 
 1. Choose one Windows computer that stays powered on and is connected to the same router/LAN as the camera.
 2. Install Python 3.10 or 3.11 on that computer.
-3. Open `camera_agent` and double-click `INSTALL_CAMERA_AGENT.bat`.
-4. The installer creates a local Python virtual environment, installs dependencies, checks/downloads `best.pt`, and asks once for the Dahua username/password and Render `CAMERA_AGENT_TOKEN`.
-5. The password and token are saved as Windows DPAPI-protected SecureString values in `.camera-agent-secrets.xml`. They can be decrypted only by the same Windows user on the same computer. Do not upload or share this file.
-6. The installer registers a Windows Task Scheduler task and starts the agent immediately. The task starts again automatically whenever that Windows user signs in and is configured to retry after failures.
+3. Open `camera_agent` and double-click `FIX_AND_INSTALL_CAMERA_AGENT.bat`. This copies the agent into `C:\\HCAM\\camera_agent` first, keeping the Python environment path short to avoid Windows long-path installation errors.\n4. Complete the setup prompts in the new `C:\\HCAM\\camera_agent` location.
+5. The installer creates a local Python virtual environment, installs dependencies, checks/downloads `best.pt`, and asks once for the Dahua username/password and Render `CAMERA_AGENT_TOKEN`.
+6. The password and token are saved as Windows DPAPI-protected SecureString values in `.camera-agent-secrets.xml`. They can be decrypted only by the same Windows user on the same computer. Do not upload or share this file.
+7. The installer registers a Windows Task Scheduler task and starts the agent immediately. The task starts again automatically whenever that Windows user signs in and is configured to retry after failures.
 
-Keep the selected computer powered on, signed in, connected to the camera LAN, and prevent it from sleeping. The agent runs hidden in the background. Its log is at `camera_agent/logs/camera-agent.log`.
+Keep the selected computer powered on, signed in, connected to the camera LAN, and prevent it from sleeping. The agent runs hidden in the background. Its log is at `C:\\HCAM\\camera_agent\\logs\\camera-agent.log`.
 
 ## Daily controls
 
 - No daily action is required after successful setup.
-- `START_CAMERA.bat`: request the registered background task to start.
+- `C:\\HCAM\\camera_agent\\START_CAMERA.bat`: request the registered background task to start.
 - `STOP_CAMERA.bat`: stop the running task.
 - To remove the task, run PowerShell as the same Windows user and execute:
   `Unregister-ScheduledTask -TaskName "HelmetCheckpoint-CameraAgent" -Confirm:$false`
