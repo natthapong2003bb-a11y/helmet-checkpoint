@@ -1,47 +1,37 @@
 @echo off
 setlocal EnableExtensions
-title Helmet Checkpoint - Fix Long Path and Install
+title Helmet Checkpoint - Camera Agent Installer
 
-rem Resolve source folder without a trailing backslash. Robocopy can misparse
-rem a quoted source path that ends in a backslash.
-for %%I in ("%~dp0.") do set "SOURCE=%%~fI"
 set "TARGET=C:\HCAM\camera_agent"
+set "BASE=https://raw.githubusercontent.com/natthapong2003bb-a11y/helmet-checkpoint/main/helmet_checkpoint_project/camera_agent/"
 
 echo.
-echo Helmet Checkpoint - Short Path Installer
-echo This copies the Camera Agent to C:\HCAM to avoid Windows long-path issues.
+echo Helmet Checkpoint - Latest Camera Agent Installer
+echo Updating the installer files from the project repository...
 echo.
-
-if not exist "%SOURCE%\install_camera_agent.ps1" (
-  echo ERROR: install_camera_agent.ps1 was not found.
-  echo Please run this file from the extracted camera_agent folder.
-  pause
-  exit /b 1
-)
 
 if not exist "C:\HCAM" mkdir "C:\HCAM"
 if not exist "%TARGET%" mkdir "%TARGET%"
 
-echo Copying Camera Agent files to C:\HCAM...
-robocopy "%SOURCE%" "%TARGET%" /E /R:2 /W:2 /XD ".venv" "logs" /XF ".camera-agent-secrets.xml"
-set "COPY_EXIT=%ERRORLEVEL%"
-if %COPY_EXIT% GEQ 8 (
-  echo ERROR: Could not copy the Camera Agent files. Robocopy exit code: %COPY_EXIT%
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $target='C:\HCAM\camera_agent'; $base='https://raw.githubusercontent.com/natthapong2003bb-a11y/helmet-checkpoint/main/helmet_checkpoint_project/camera_agent/'; $files=@('agent.py','requirements.txt','install_camera_agent.ps1','run_dahua_agent.ps1'); foreach($file in $files){ Invoke-WebRequest -Uri ($base+$file) -OutFile (Join-Path $target $file) -UseBasicParsing -TimeoutSec 180 }"
+if errorlevel 1 (
+  echo ERROR: Could not update Camera Agent files from GitHub.
+  echo Check the Internet connection and run this file again.
   pause
   exit /b 1
 )
 
 echo.
-echo Starting the installer from the short path...
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "C:\HCAM\camera_agent\install_camera_agent.ps1"
+echo Starting the updated installer...
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%TARGET%\install_camera_agent.ps1"
 if errorlevel 1 (
   echo.
-  echo Installation failed. Please send a screenshot of the error.
+  echo Installation failed. Please capture the latest error message.
   pause
   exit /b 1
 )
 
 echo.
-echo Setup finished. The working files are in C:\HCAM\camera_agent
+echo Setup finished. Camera Agent files are in %TARGET%
 pause
 endlocal
