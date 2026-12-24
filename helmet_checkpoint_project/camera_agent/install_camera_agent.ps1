@@ -10,7 +10,9 @@ function Encode-UrlPart([string]$Value) {
 
 $agentDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $projectRoot = Split-Path -Parent $agentDir
-$secretPath = Join-Path $agentDir ".camera-agent-secrets.xml"
+$secretDirectory = Join-Path $env:LOCALAPPDATA "HelmetCheckpoint"
+New-Item -ItemType Directory -Force -Path $secretDirectory | Out-Null
+$secretPath = Join-Path $secretDirectory "camera-agent-secrets.xml"
 $taskName = "HelmetCheckpoint-CameraAgent"
 $serverUrl = "https://helmet-checkpoint-v2.onrender.com"
 $cameraId = "CAM_01"
@@ -124,7 +126,7 @@ Write-Host "Setup completed." -ForegroundColor Green
 Write-Host "The Camera Agent has been registered to start automatically whenever this Windows user signs in."
 Write-Host "The agent is being started now in the background."
 Write-Host "Log file: $(Join-Path $agentDir 'logs\camera-agent.log')"
-Write-Host "Do not delete this camera_agent folder or the local .camera-agent-secrets.xml file."
+Write-Host "Do not delete this camera_agent folder or the credential file in your Windows LocalAppData HelmetCheckpoint folder."
 Write-Host "Keep this computer powered on, signed in, connected to the same router as the camera, and prevent it from sleeping."
 Write-Host ""
 Write-Host "Other computers can now use the website without installing the Camera Agent."
