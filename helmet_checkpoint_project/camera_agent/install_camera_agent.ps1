@@ -51,15 +51,18 @@ if ($LASTEXITCODE -ne 0 -or $pythonVersion -notin @("3.10", "3.11")) {
     throw "Python 3.10 or 3.11 is required. Detected version: $pythonVersion"
 }
 
-if (-not (Test-Path $modelPath)) {
+if (-not (Test-Path $modelPath) -or (Get-Item $modelPath).Length -lt 1000000) {
     $modelDirectory = Split-Path -Parent $modelPath
     New-Item -ItemType Directory -Force -Path $modelDirectory | Out-Null
+    if (Test-Path $modelPath) {
+        Remove-Item -LiteralPath $modelPath -Force
+    }
     $modelUrl = "https://raw.githubusercontent.com/natthapong2003bb-a11y/helmet-checkpoint/main/helmet_checkpoint_project/helmet_checkpoint/data/model/best.pt"
-    Write-Host "Model file not found. Downloading best.pt..."
+    Write-Host "Model file is missing or incomplete. Downloading best.pt..."
     Invoke-WebRequest -Uri $modelUrl -OutFile $modelPath -UseBasicParsing -TimeoutSec 180
 }
 if (-not (Test-Path $modelPath) -or (Get-Item $modelPath).Length -lt 1000000) {
-    throw "Model file is missing or incomplete."
+    throw "Model file is missing or incomplete after download."
 }
 
 $venvPath = Join-Path $agentDir ".venv"
