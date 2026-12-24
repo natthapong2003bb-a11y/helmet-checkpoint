@@ -112,3 +112,25 @@ def test_agent_accepts_model_with_helmet_label(client, monkeypatch):
         row = db.session.get(Detection, response.json["id"])
         assert row.class_name == "helmet"
         assert row.evidence_path is None
+
+
+def test_agent_preview_stores_annotated_frame(client):
+    from app.services.agent_stream import get_frame
+
+    image = np.zeros((32, 32, 3), dtype=np.uint8)
+    ok, encoded = cv2.imencode(".jpg", image)
+    assert ok
+    raw = encoded.tobytes()
+
+    response = client.post(
+        "/api/agent/preview",
+        json={
+            "camera_id": "CAM_01",
+            "image_base64": base64.b64encode(raw).decode("ascii"),
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    assert response.json["ok"] is True
+    assert get_frame("CAM_01") == raw
