@@ -44,4 +44,4 @@ Do not delete the `camera_agent` folder, its `.venv`, or the local credential fi
 - Sends a heartbeat to the hosted app every 5 seconds.
 - Sends detection events to the hosted app.
 - Uploads an evidence snapshot only when `no_helmet` is detected; helmet-wearing events do not attach evidence images.
-- The current Agent sends event snapshots, not continuous live video. Live video streaming through the website is a separate feature and is not enabled by this integration.
+- The Agent sends a resized, annotated JPEG preview about once per second to the authenticated website preview endpoint. The website displays this as a near-live preview while the Agent is connected; it is not a full-frame-rate continuous video stream. Detection still runs locally on the Camera Agent computer.
