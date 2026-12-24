@@ -48,6 +48,7 @@ def main():
 
     last_sent = {}
     last_heartbeat = 0
+    last_preview = 0
     print(f"Camera Agent started: {camera_id}")
 
     try:
@@ -74,6 +75,26 @@ def main():
                 last_heartbeat = now
 
             result = model.track(frame, persist=True, conf=confidence, verbose=False)[0]
+            if now - last_preview >= 1.0:
+                preview = result.plot()
+                height, width = preview.shape[:2]
+                if width > 640:
+                    preview = cv2.resize(preview, (640, int(height * 640 / width)))
+                preview_ok, preview_jpg = cv2.imencode(".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 55])
+                if preview_ok:
+                    preview_payload = {
+                        "camera_id": camera_id,
+                        "image_base64": base64.b64encode(preview_jpg.tobytes()).decode("ascii"),
+                    }
+                    preview_response = requests.post(
+                        f"{server_url}/api/agent/preview",
+                        json=preview_payload,
+                        headers=headers,
+                        timeout=10,
+                    )
+                    preview_response.raise_for_status()
+                last_preview = now
+
             names = result.names
             for box in result.boxes:
                 label = class_name(names[int(box.cls[0])])
