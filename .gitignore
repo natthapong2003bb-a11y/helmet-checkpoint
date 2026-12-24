@@ -14,6 +14,10 @@ env/
 .env.*
 !.env.example
 
+# Local camera agent credentials and logs
+**/camera_agent/.camera-agent-secrets.xml
+**/camera_agent/logs/
+
 # Runtime data (keep configuration templates and model files in Git)
 *.db
 *.sqlite
