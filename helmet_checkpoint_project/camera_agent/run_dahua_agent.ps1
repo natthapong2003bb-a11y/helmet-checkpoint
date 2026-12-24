@@ -26,7 +26,18 @@ if ($pythonVersion -notin @("3.10", "3.11")) { throw "ต้องใช้ Pyth
 $agentDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $agentDir
 $modelPath = Join-Path (Split-Path -Parent $agentDir) "helmet_checkpoint\data\model\best.pt"
-if (-not (Test-Path $modelPath)) { throw "ไม่พบโมเดล AI ที่ $modelPath กรุณาตรวจสอบไฟล์ best.pt" }
+
+# If only the camera_agent folder was downloaded, fetch the model into the expected project path.
+if (-not (Test-Path $modelPath)) {
+    $modelDirectory = Split-Path -Parent $modelPath
+    New-Item -ItemType Directory -Force -Path $modelDirectory | Out-Null
+    $modelUrl = "https://raw.githubusercontent.com/natthapong2003bb-a11y/helmet-checkpoint/main/helmet_checkpoint_project/helmet_checkpoint/data/model/best.pt"
+    Write-Host "ไม่พบไฟล์ best.pt กำลังดาวน์โหลดโมเดล AI..."
+    Invoke-WebRequest -Uri $modelUrl -OutFile $modelPath -UseBasicParsing -TimeoutSec 120
+}
+if (-not (Test-Path $modelPath) -or (Get-Item $modelPath).Length -lt 1000000) {
+    throw "ดาวน์โหลดหรืออ่านไฟล์โมเดล best.pt ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต"
+}
 
 $venvPython = Join-Path $agentDir ".venv\Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
@@ -61,12 +72,13 @@ $env:CAMERA_SOURCE = $rtspUrl
 $env:CAMERA_AGENT_TOKEN = $agentToken
 $env:EVENT_COOLDOWN = $cooldown
 $env:MODEL_PATH = $modelPath
+$env:OPENCV_FFMPEG_CAPTURE_OPTIONS = "rtsp_transport;tcp"
 
 try {
     Write-Host ""
     Write-Host "กำลังเริ่ม Camera Agent สำหรับ $cameraId ..." -ForegroundColor Green
     Write-Host "กด Ctrl+C เพื่อหยุดระบบ"
-    & $venvPython (Join-Path $agentDir "agent.py")
+    & $venvPython -u (Join-Path $agentDir "agent.py")
     if ($LASTEXITCODE -ne 0) { throw "Camera Agent หยุดทำงานด้วยรหัส $LASTEXITCODE" }
 }
 finally {
@@ -76,6 +88,7 @@ finally {
     Remove-Item Env:CAMERA_ID -ErrorAction SilentlyContinue
     Remove-Item Env:EVENT_COOLDOWN -ErrorAction SilentlyContinue
     Remove-Item Env:MODEL_PATH -ErrorAction SilentlyContinue
+    Remove-Item Env:OPENCV_FFMPEG_CAPTURE_OPTIONS -ErrorAction SilentlyContinue
     $cameraPassword = $null
     $agentToken = $null
     $rtspUrl = $null
