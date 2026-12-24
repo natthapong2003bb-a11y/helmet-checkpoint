@@ -19,11 +19,9 @@ def create_app(test_config=None):
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
-
     Path(app.config["DATA_DIR"], "db").mkdir(parents=True, exist_ok=True)
     for key in ("EVIDENCE_DIR", "LOG_DIR", "BACKUP_DIR"):
         Path(app.config[key]).mkdir(parents=True, exist_ok=True)
-
     setup_logging(app.config["LOG_DIR"])
     db.init_app(app)
     limiter.init_app(app)
@@ -37,7 +35,6 @@ def create_app(test_config=None):
     from .api.events import events_bp
     from .api.agent import agent_bp
     from .api.google_drive import google_drive_bp
-
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(dashboard_bp, url_prefix="/api")
     app.register_blueprint(cameras_bp, url_prefix="/api")
@@ -55,20 +52,14 @@ def create_app(test_config=None):
     @app.get("/health")
     def health():
         model_path = Path(app.config["MODEL_PATH"])
-        return jsonify(
-            status="ok",
-            service="helmet-checkpoint",
-            model_file_present=model_path.is_file(),
-            camera_agent_configured=bool(app.config.get("CAMERA_AGENT_TOKEN")),
-        )
+        return jsonify(status="ok", service="helmet-checkpoint",
+                       model_file_present=model_path.is_file(),
+                       camera_agent_configured=bool(app.config.get("CAMERA_AGENT_TOKEN")))
 
     @app.before_request
     def csrf_check():
-        agent_endpoints = ("agent.heartbeat", "agent.receive_event", "google_drive.cleanup")
-        if (
-            request.method in ("POST", "PUT", "PATCH", "DELETE")
-            and request.endpoint not in ("auth.login", *agent_endpoints)
-        ):
+        agent_endpoints = ("agent.heartbeat", "agent.receive_event", "agent.receive_preview", "google_drive.cleanup")
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.endpoint not in ("auth.login", *agent_endpoints):
             token = session.get("csrf_token")
             supplied = request.headers.get("X-CSRF-Token")
             if not token or supplied != token:
@@ -88,7 +79,6 @@ def create_app(test_config=None):
         db.create_all()
         from .services.user_service import ensure_initial_users
         ensure_initial_users()
-
     from .services.camera_manager import camera_manager
     camera_manager.load(app)
     return app
