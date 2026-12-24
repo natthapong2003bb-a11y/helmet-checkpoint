@@ -12,6 +12,7 @@ from .. import db
 from ..models import Detection
 from ..services.google_drive import upload_evidence
 from ..services.camera_manager import camera_manager
+from ..services.agent_stream import save_frame
 from ..services.event_bus import publish
 
 agent_bp = Blueprint("agent", __name__)
@@ -42,6 +43,28 @@ def parse_agent_request():
     return (payload, config), None
 
 
+@agent_bp.post("/agent/preview")
+def receive_preview():
+    parsed, error = parse_agent_request()
+    if error:
+        return error
+    payload, _config = parsed
+    encoded = payload.get("image_base64")
+    if not isinstance(encoded, str) or not encoded:
+        return jsonify(error="ต้องแนบ image_base64"), 400
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        return jsonify(error="ข้อมูลภาพ Base64 ไม่ถูกต้อง"), 400
+    if len(raw) > 1024 * 1024:
+        return jsonify(error="ภาพตัวอย่างต้องมีขนาดไม่เกิน 1 MB"), 413
+    image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        return jsonify(error="ข้อมูลไม่ใช่ภาพ JPEG ที่รองรับ"), 400
+    save_frame(payload["camera_id"], raw)
+    return jsonify(ok=True)
+
+
 @agent_bp.post("/agent/heartbeat")
 def heartbeat():
     parsed, error = parse_agent_request()
@@ -53,8 +76,7 @@ def heartbeat():
         return jsonify(error="status ต้องเป็น online หรือ offline"), 400
     online = agent_state == "online"
     camera_manager.update_agent_status(payload["camera_id"], {
-        "online": online,
-        "fps": 0,
+        "online": online, "fps": 0,
         "last_frame": datetime.now(timezone.utc).isoformat(),
         "reconnects": 0,
         "message": "Camera Agent เชื่อมต่อแล้ว" if online else "Camera Agent แจ้งว่ากล้องออฟไลน์",
@@ -69,13 +91,11 @@ def receive_event():
     if error:
         return error
     payload, config = parsed
-
     raw_class_name = str(payload.get("class_name", "")).strip().lower().replace("-", "_").replace(" ", "_")
     class_aliases = {"with_helmet": "helmet", "nohelmet": "no_helmet", "without_helmet": "no_helmet"}
     class_name = class_aliases.get(raw_class_name, raw_class_name)
     if class_name not in ("no_helmet", "helmet", "motorcycle"):
         return jsonify(error="class_name ไม่ถูกต้อง"), 400
-
     try:
         confidence = float(payload.get("confidence"))
     except (TypeError, ValueError):
@@ -101,16 +121,9 @@ def receive_event():
     elif class_name == "no_helmet":
         return jsonify(error="เหตุการณ์ no_helmet ต้องแนบ image_base64 เพื่อเก็บหลักฐาน"), 400
 
-    row = Detection(
-        camera_id=payload["camera_id"],
-        camera_name=config.get("name"),
-        class_name=class_name,
-        confidence=confidence,
-        evidence_path=None,
-        track_id=str(payload.get("track_id") or ""),
-    )
-
-    # บันทึก metadata ก่อน เพื่อให้ประวัติเหตุการณ์ไม่หายแม้ Google Drive ขัดข้อง
+    row = Detection(camera_id=payload["camera_id"], camera_name=config.get("name"),
+                    class_name=class_name, confidence=confidence, evidence_path=None,
+                    track_id=str(payload.get("track_id") or ""))
     try:
         db.session.add(row)
         db.session.commit()
@@ -123,39 +136,22 @@ def receive_event():
     evidence_error = None
     if class_name == "no_helmet":
         try:
-            upload_evidence(
-                evidence_bytes,
-                detection_id=row.id,
-                camera_id=payload["camera_id"],
-                track_id=payload.get("track_id"),
-            )
+            upload_evidence(evidence_bytes, detection_id=row.id, camera_id=payload["camera_id"], track_id=payload.get("track_id"))
             db.session.commit()
             evidence_uploaded = True
         except Exception:
             db.session.rollback()
             evidence_error = "อัปโหลดภาพหลักฐานไป Google Drive ไม่สำเร็จ"
-            current_app.logger.exception(
-                "เก็บ metadata เหตุการณ์ %s แล้ว แต่อัปโหลดภาพหลักฐานไม่สำเร็จ",
-                row.id,
-            )
+            current_app.logger.exception("เก็บ metadata เหตุการณ์ %s แล้ว แต่อัปโหลดภาพหลักฐานไม่สำเร็จ", row.id)
 
     camera_manager.update_agent_status(payload["camera_id"], {
-        "online": True,
-        "fps": 0,
+        "online": True, "fps": 0,
         "last_frame": datetime.now(timezone.utc).isoformat(),
-        "reconnects": 0,
-        "message": "กำลังส่งข้อมูลตรวจจับ",
+        "reconnects": 0, "message": "กำลังส่งข้อมูลตรวจจับ",
     })
-    publish({
-        "type": "detection",
-        "id": row.id,
-        "camera_id": row.camera_id,
-        "camera_name": row.camera_name,
-        "class_name": row.class_name,
-        "confidence": row.confidence,
-        "occurred_at": row.occurred_at.isoformat(),
-        "image": None,
-    })
+    publish({"type": "detection", "id": row.id, "camera_id": row.camera_id,
+             "camera_name": row.camera_name, "class_name": row.class_name,
+             "confidence": row.confidence, "occurred_at": row.occurred_at.isoformat(), "image": None})
     response = {"ok": True, "id": row.id, "evidence_uploaded": evidence_uploaded}
     if evidence_error:
         response["evidence_error"] = evidence_error
