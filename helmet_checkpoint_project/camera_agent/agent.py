@@ -38,7 +38,8 @@ def open_camera():
         raise SystemExit("ไม่พบข้อมูลบัญชีกล้องในตัวแปรแวดล้อม")
     session = requests.Session()
     session.auth = HTTPDigestAuth(username, password)
-    session.headers.update({"User-Agent": "HelmetCheckpoint-CameraAgent/2.1"})
+    # Dahua snapshot CGI may close idle keep-alive sockets; use a fresh HTTP connection per snapshot.
+    session.headers.update({"User-Agent": "HelmetCheckpoint-CameraAgent/2.2", "Connection": "close"})
     return ("snapshot", session, "http://192.168.1.108/cgi-bin/snapshot.cgi?channel=1")
 
 
@@ -50,11 +51,12 @@ def read_camera_frame(camera):
             raise RuntimeError("ไม่ได้รับภาพจากกล้อง")
         return frame
 
-    response = handle.get(url, timeout=(2, 3))
-    if response.status_code in (401, 403):
-        raise RuntimeError(f"กล้องปฏิเสธการยืนยันตัวตนผ่าน HTTP (สถานะ {response.status_code})")
-    response.raise_for_status()
-    frame = cv2.imdecode(np.frombuffer(response.content, dtype=np.uint8), cv2.IMREAD_COLOR)
+    with handle.get(url, timeout=(3, 5), headers={"Connection": "close"}) as response:
+        if response.status_code in (401, 403):
+            raise RuntimeError(f"กล้องปฏิเสธการยืนยันตัวตนผ่าน HTTP (สถานะ {response.status_code})")
+        response.raise_for_status()
+        image_bytes = response.content
+    frame = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
     if frame is None:
         raise RuntimeError("กล้องตอบกลับมาแต่ข้อมูลไม่ใช่ภาพ JPEG")
     return frame
@@ -77,7 +79,8 @@ def main():
     )).expanduser().resolve()
     confidence = float(os.getenv("DETECTION_CONFIDENCE", "0.35"))
     cooldown = float(os.getenv("EVENT_COOLDOWN", "10"))
-    preview_interval = float(os.getenv("PREVIEW_INTERVAL", "0.25"))
+    preview_interval = float(os.getenv("PREVIEW_INTERVAL", "0.15"))
+    capture_interval = float(os.getenv("CAMERA_POLL_INTERVAL", "0.16"))
 
     if not server_url or not token:
         raise SystemExit("กรุณากำหนด SERVER_URL และ CAMERA_AGENT_TOKEN ก่อนเริ่มใช้งาน")
@@ -96,6 +99,8 @@ def main():
     last_processed_sequence = 0
 
     def capture_loop():
+        retry_delay = 0.5
+        last_error_log = 0.0
         while not stop_event.is_set():
             try:
                 frame = read_camera_frame(camera)
@@ -103,11 +108,16 @@ def main():
                     latest["frame"] = frame
                     latest["sequence"] += 1
                     latest["received_at"] = time.monotonic()
-                # Snapshot polling stays independent of YOLO inference and uploads.
-                stop_event.wait(0.04)
+                retry_delay = 0.5
+                # Poll at a sustainable rate instead of overwhelming the camera CGI endpoint.
+                stop_event.wait(capture_interval)
             except Exception as exc:
-                print(f"Camera capture warning: {type(exc).__name__}: {exc}", flush=True)
-                stop_event.wait(0.5)
+                now_mono = time.monotonic()
+                if now_mono - last_error_log >= 5:
+                    print(f"Camera capture warning: {type(exc).__name__}: {exc}", flush=True)
+                    last_error_log = now_mono
+                stop_event.wait(retry_delay)
+                retry_delay = min(retry_delay * 2, 3.0)
 
     def preview_loop():
         last_uploaded_sequence = 0
@@ -119,9 +129,9 @@ def main():
             if frame is not None and sequence != last_uploaded_sequence:
                 try:
                     height, width = frame.shape[:2]
-                    if width > 480:
-                        frame = cv2.resize(frame, (480, int(height * 480 / width)), interpolation=cv2.INTER_AREA)
-                    ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 45])
+                    if width > 640:
+                        frame = cv2.resize(frame, (640, int(height * 640 / width)), interpolation=cv2.INTER_AREA)
+                    ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 55])
                     if ok:
                         response = requests.post(
                             f"{server_url}/api/agent/preview",
@@ -145,7 +155,7 @@ def main():
     preview_thread = threading.Thread(target=preview_loop, daemon=True, name="camera-preview")
     capture_thread.start()
     preview_thread.start()
-    print(f"Camera Agent started: {camera_id} (mode={camera[0]}, preview_interval={preview_interval}s)", flush=True)
+    print(f"Camera Agent started: {camera_id} (mode={camera[0]}, capture_interval={capture_interval}s, preview_interval={preview_interval}s)", flush=True)
 
     try:
         while not stop_event.is_set():
