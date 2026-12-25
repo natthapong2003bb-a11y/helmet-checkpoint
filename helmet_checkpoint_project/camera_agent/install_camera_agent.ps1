@@ -41,15 +41,61 @@ Write-Host "This setup is for ONE Windows computer on the same LAN as the Dahua 
 Write-Host "Other computers only need a web browser. They do not need this installation."
 Write-Host ""
 
-$pythonCommand = Get-Command python -ErrorAction SilentlyContinue
-if (-not $pythonCommand) {
-    throw "Python was not found. Install Python 3.10 or 3.11, then reopen this window."
+$pythonExe = $null
+$pythonVersion = $null
+
+# Prefer the Python launcher so per-user installations are found even when
+# the elevated PowerShell session does not inherit the user's PATH.
+$pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+if ($pyLauncher) {
+    foreach ($requestedVersion in @("3.11", "3.10")) {
+        try {
+            $candidate = (& $pyLauncher.Source "-$requestedVersion" -c "import sys; print(sys.executable)" 2>$null | Select-Object -First 1)
+            if ($LASTEXITCODE -eq 0 -and $candidate -and (Test-Path -LiteralPath $candidate.Trim())) {
+                $candidate = $candidate.Trim()
+                $detected = (& $candidate -c "import sys; print('{}.{}'.format(sys.version_info.major, sys.version_info.minor))" 2>$null | Select-Object -First 1)
+                if ($LASTEXITCODE -eq 0 -and $detected -eq $requestedVersion) {
+                    $pythonExe = $candidate
+                    $pythonVersion = $detected
+                    break
+                }
+            }
+        }
+        catch {
+            # Try the next supported interpreter.
+        }
+    }
 }
 
-$pythonVersion = & python -c "import sys; print('{}.{}'.format(sys.version_info.major, sys.version_info.minor))"
-if ($LASTEXITCODE -ne 0 -or $pythonVersion -notin @("3.10", "3.11")) {
-    throw "Python 3.10 or 3.11 is required. Detected version: $pythonVersion"
+# Fall back to PATH and the standard per-user install location.
+if (-not $pythonExe) {
+    $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+    if ($pythonCommand) {
+        $candidate = $pythonCommand.Source
+        try {
+            $detected = (& $candidate -c "import sys; print('{}.{}'.format(sys.version_info.major, sys.version_info.minor))" 2>$null | Select-Object -First 1)
+            if ($LASTEXITCODE -eq 0 -and $detected -in @("3.10", "3.11")) {
+                $pythonExe = $candidate
+                $pythonVersion = $detected
+            }
+        }
+        catch {
+        }
+    }
 }
+
+if (-not $pythonExe) {
+    $localPython = Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe"
+    if (Test-Path -LiteralPath $localPython) {
+        $pythonExe = $localPython
+        $pythonVersion = (& $pythonExe -c "import sys; print('{}.{}'.format(sys.version_info.major, sys.version_info.minor))" 2>$null | Select-Object -First 1)
+    }
+}
+
+if (-not $pythonExe -or $pythonVersion -notin @("3.10", "3.11")) {
+    throw "Python 3.10 or 3.11 is required. Detected version: $pythonVersion. Run this installer from the same Windows account that has Python installed."
+}
+Write-Host "Using Python $pythonVersion at $pythonExe" -ForegroundColor Green
 
 if (-not (Test-Path $modelPath) -or (Get-Item $modelPath).Length -lt 1000000) {
     $modelDirectory = Split-Path -Parent $modelPath
@@ -69,7 +115,7 @@ $venvPath = Join-Path $agentDir ".venv"
 $venvPython = Join-Path $venvPath "Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
     Write-Host "Creating Python virtual environment..."
-    & python -m venv $venvPath
+    & $pythonExe -m venv $venvPath
     if ($LASTEXITCODE -ne 0) {
         throw "Failed to create the Python virtual environment."
     }
