@@ -41,7 +41,10 @@ def main():
 
     headers = {"Authorization": f"Bearer {token}"}
     model = YOLO(str(model_path))
-    capture = cv2.VideoCapture(camera_source())
+    source = camera_source()
+    # RTSP streams must use OpenCV's FFmpeg backend; the default backend may
+    # misinterpret an RTSP URL as an image-sequence filename on Windows.
+    capture = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
     capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
     if not capture.isOpened():
         raise SystemExit("เปิดกล้องไม่ได้ ตรวจสอบ CAMERA_SOURCE และสิทธิ์การใช้งานกล้อง")
