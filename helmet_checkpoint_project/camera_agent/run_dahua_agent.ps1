@@ -64,6 +64,8 @@ try {
     $env:CAMERA_PASSWORD = $cameraPassword
     $env:CAMERA_AGENT_TOKEN = $agentToken
     $env:EVENT_COOLDOWN = $cooldown
+    $env:CAMERA_POLL_INTERVAL = "0.16"
+    $env:PREVIEW_INTERVAL = "0.15"
     $env:MODEL_PATH = $modelPath
     $env:OPENCV_FFMPEG_CAPTURE_OPTIONS = "rtsp_transport;tcp"
 
@@ -98,6 +100,8 @@ finally {
     Remove-Item Env:SERVER_URL -ErrorAction SilentlyContinue
     Remove-Item Env:CAMERA_ID -ErrorAction SilentlyContinue
     Remove-Item Env:EVENT_COOLDOWN -ErrorAction SilentlyContinue
+    Remove-Item Env:CAMERA_POLL_INTERVAL -ErrorAction SilentlyContinue
+    Remove-Item Env:PREVIEW_INTERVAL -ErrorAction SilentlyContinue
     Remove-Item Env:MODEL_PATH -ErrorAction SilentlyContinue
     $cameraPassword = $null
     $agentToken = $null
