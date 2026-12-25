@@ -68,10 +68,19 @@ try {
     $env:OPENCV_FFMPEG_CAPTURE_OPTIONS = "rtsp_transport;tcp"
 
     Write-AgentLog "Launching Python agent."
-    & $venvPython -u $agentScript 2>&1 | ForEach-Object {
-        Add-Content -LiteralPath $logPath -Value $_.ToString() -Encoding UTF8
+    # Native Python stderr is surfaced as PowerShell ErrorRecords. Keep the
+    # full traceback in the log instead of aborting the pipeline on its first line.
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $venvPython -u $agentScript 2>&1 | ForEach-Object {
+            Add-Content -LiteralPath $logPath -Value $_.ToString() -Encoding UTF8
+        }
+        $agentExitCode = $LASTEXITCODE
     }
-    $agentExitCode = $LASTEXITCODE
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
     Write-AgentLog "Python agent exited with code $agentExitCode."
     if ($agentExitCode -ne 0) {
         exit $agentExitCode
