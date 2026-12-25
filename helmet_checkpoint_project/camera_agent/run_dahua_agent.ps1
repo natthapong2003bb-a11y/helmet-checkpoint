@@ -55,13 +55,13 @@ try {
 
     $cameraPassword = Convert-SecureStringToPlainText $secrets.CameraPassword
     $agentToken = Convert-SecureStringToPlainText $secrets.AgentToken
-    $encodedUser = [Uri]::EscapeDataString([string]$secrets.CameraUsername)
-    $encodedPassword = [Uri]::EscapeDataString($cameraPassword)
-    $rtspUrl = "rtsp://" + $encodedUser + ":" + $encodedPassword + "@192.168.1.108:554/cam/realmonitor?channel=1&subtype=" + $secrets.Subtype
 
+    # Use Dahua HTTP snapshot + Digest Auth instead of embedding credentials in an RTSP URL.
     $env:SERVER_URL = $serverUrl
     $env:CAMERA_ID = $cameraId
-    $env:CAMERA_SOURCE = $rtspUrl
+    $env:CAMERA_MODE = "dahua_snapshot"
+    $env:CAMERA_USERNAME = [string]$secrets.CameraUsername
+    $env:CAMERA_PASSWORD = $cameraPassword
     $env:CAMERA_AGENT_TOKEN = $agentToken
     $env:EVENT_COOLDOWN = $cooldown
     $env:MODEL_PATH = $modelPath
@@ -91,15 +91,15 @@ catch {
     exit 1
 }
 finally {
-    Remove-Item Env:CAMERA_SOURCE -ErrorAction SilentlyContinue
+    Remove-Item Env:CAMERA_MODE -ErrorAction SilentlyContinue
+    Remove-Item Env:CAMERA_USERNAME -ErrorAction SilentlyContinue
+    Remove-Item Env:CAMERA_PASSWORD -ErrorAction SilentlyContinue
     Remove-Item Env:CAMERA_AGENT_TOKEN -ErrorAction SilentlyContinue
     Remove-Item Env:SERVER_URL -ErrorAction SilentlyContinue
     Remove-Item Env:CAMERA_ID -ErrorAction SilentlyContinue
     Remove-Item Env:EVENT_COOLDOWN -ErrorAction SilentlyContinue
     Remove-Item Env:MODEL_PATH -ErrorAction SilentlyContinue
-    Remove-Item Env:OPENCV_FFMPEG_CAPTURE_OPTIONS -ErrorAction SilentlyContinue
     $cameraPassword = $null
     $agentToken = $null
-    $rtspUrl = $null
     $secrets = $null
 }
