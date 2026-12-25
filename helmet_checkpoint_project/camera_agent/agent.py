@@ -127,6 +127,7 @@ def main():
 
     def preview_loop():
         last_uploaded_sequence = 0
+        last_success_log = 0.0
         while not stop_event.is_set():
             with frame_lock:
                 frame = latest["preview_frame"].copy() if latest["preview_frame"] is not None else None
@@ -150,6 +151,10 @@ def main():
                         )
                         response.raise_for_status()
                         last_uploaded_sequence = sequence
+                        now_mono = time.monotonic()
+                        if now_mono - last_success_log >= 15:
+                            print(f"Preview uploaded with YOLO annotations: {camera_id}", flush=True)
+                            last_success_log = now_mono
                 except requests.RequestException as exc:
                     print(f"Preview upload warning: {type(exc).__name__}", flush=True)
                 except Exception as exc:
