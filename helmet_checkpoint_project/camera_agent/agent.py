@@ -92,7 +92,13 @@ def main():
     camera = open_camera()
 
     frame_lock = threading.Lock()
-    latest = {"frame": None, "sequence": 0, "received_at": 0.0}
+    latest = {
+        "frame": None,
+        "sequence": 0,
+        "received_at": 0.0,
+        "preview_frame": None,
+        "preview_sequence": 0,
+    }
     stop_event = threading.Event()
     last_sent = {}
     last_heartbeat = 0.0
@@ -123,8 +129,8 @@ def main():
         last_uploaded_sequence = 0
         while not stop_event.is_set():
             with frame_lock:
-                frame = latest["frame"].copy() if latest["frame"] is not None else None
-                sequence = latest["sequence"]
+                frame = latest["preview_frame"].copy() if latest["preview_frame"] is not None else None
+                sequence = latest["preview_sequence"]
 
             if frame is not None and sequence != last_uploaded_sequence:
                 try:
@@ -184,6 +190,14 @@ def main():
                 last_heartbeat = now
 
             result = model.track(frame, persist=True, conf=confidence, verbose=False)[0]
+
+            # Upload the same annotated YOLO frame to the live preview so the
+            # browser shows detection boxes and class/confidence labels.
+            annotated_frame = result.plot(labels=True, conf=True, line_width=2)
+            with frame_lock:
+                latest["preview_frame"] = annotated_frame
+                latest["preview_sequence"] = sequence
+
             names = result.names
             for box in result.boxes:
                 label = class_name(names[int(box.cls[0])])
