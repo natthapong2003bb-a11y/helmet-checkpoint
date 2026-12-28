@@ -78,6 +78,7 @@ if(p==='settings'){
  '<div class="setting-note" style="margin-top:14px">ค่าความลับของระบบ, DATABASE_URL และการตั้งค่า deployment จะไม่ถูกเปิดเผยหรือแก้ไขจากหน้าเว็บนี้</div></section>'+
  '</div></div>';
 }
+}
 async function render(){if(!state.me){loginView();return}const p=state.page;try{let content,title; if(p==='dashboard'){content=await dashboard();title='ภาพรวม'}else if(p==='live'){content=await live();title='กล้องสด'}else if(p==='history'){content=await history();title='ประวัติการตรวจจับ'}else if(p==='model'){content=await model();title='ประสิทธิภาพโมเดล'}else{if(state.me.role!=='admin')throw Error('ไม่มีสิทธิ์เข้าถึง');content=await adminPage(p);title=nav.find(x=>x[0]===p)?.[1]||'ระบบ'}shell(content,title);wire(p)}catch(e){shell(`<div class="card"><h2>ไม่สามารถแสดงข้อมูลได้</h2><p class="error">${esc(e.message)}</p><button onclick="render()">ลองอีกครั้ง</button></div>`,'แจ้งเตือน')}}
 function wire(p){if(p==='history'){document.getElementById('classfilter').value=state.filters.class;document.getElementById('apply').onclick=()=>{state.filters.class=document.getElementById('classfilter').value;state.filters.page=1;render()};document.getElementById('prev').onclick=()=>{state.filters.page--;render()};document.getElementById('next').onclick=()=>{state.filters.page++;render()}}
 if(p==='settings'){
