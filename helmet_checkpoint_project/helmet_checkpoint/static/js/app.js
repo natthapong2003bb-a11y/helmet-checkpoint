@@ -25,7 +25,7 @@ function shell(content,title){
   '</aside><main class="main"><header class="topbar">'+
    '<div class="topbar-left"><button class="mobile-menu" id="menu" aria-label="Open menu">☰</button><div><span class="topbar-eyebrow">HELMET CHECKPOINT / WORKSPACE</span><strong>'+esc(title)+'</strong></div></div>'+
    '<div class="topbar-right"><span class="topbar-date">'+new Date().toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+'</span>'+
-    '<div class="user-chip"><span class="user-avatar">'+initials+'</span><span class="user-meta"><strong>'+esc(state.me.username)+'</strong><small>'+role+'</small></span></div>'+
+    '<div class="user-chip">'+(admin?'<img class="user-avatar" src="/static/img/college-logo.webp" alt="ตราวิทยาลัยการอาชีวศึกษาปทุมธานี">':'<span class="user-avatar">'+initials+'</span>')+'<span class="user-meta"><strong>'+esc(state.me.username)+'</strong><small>'+role+'</small></span></div>'+
     '<button id="logout">Sign out</button></div></header>'+
    '<section class="content">'+content+'<p class="privacy" style="margin-top:25px">Helmet Checkpoint · ระบบต้นแบบเพื่อการศึกษาและทดสอบภายในวิทยาลัย</p></section>'+
   '</main></div><div class="toast-area" aria-live="polite"></div>';
