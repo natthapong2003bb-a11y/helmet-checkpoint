@@ -8,7 +8,7 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
-from googleapiclient.http import MediaIoBaseUpload
+from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 
 from .. import db
 from ..models import DriveCredential, EvidenceAsset
@@ -101,6 +101,27 @@ def upload_evidence(image_bytes, detection_id, camera_id, track_id):
     )
     db.session.add(asset)
     return asset
+
+
+def download_evidence(detection_id):
+    """Download one evidence image from Drive for an authenticated history request."""
+    asset = (
+        EvidenceAsset.query
+        .filter_by(detection_id=detection_id)
+        .filter(EvidenceAsset.deleted_at.is_(None))
+        .order_by(EvidenceAsset.uploaded_at.desc())
+        .first()
+    )
+    if asset is None:
+        return None
+
+    request = drive_api().files().get_media(fileId=asset.drive_file_id)
+    output = io.BytesIO()
+    downloader = MediaIoBaseDownload(output, request)
+    done = False
+    while not done:
+        _, done = downloader.next_chunk()
+    return output.getvalue()
 
 
 def cleanup_expired_evidence(now=None):
