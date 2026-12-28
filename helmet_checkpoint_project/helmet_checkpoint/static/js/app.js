@@ -19,7 +19,7 @@ function shell(content,title){
  const initials=String(state.me.username||'U').slice(0,1).toUpperCase();
  const role=admin?'Administrator':'Operator';
  app.innerHTML='<div class="shell"><aside class="sidebar" id="sidebar">'+
-  '<div class="brand-lockup"><div class="brand-mark">HC</div><div><div class="brand-title">HELMET CHECKPOINT</div><div class="brand-caption">INTELLIGENT SAFETY MONITOR</div></div></div>'+
+  '<div class="brand-lockup"><img class="brand-mark" src="/static/img/college-logo.webp" alt="ตราวิทยาลัยการอาชีวศึกษาปทุมธานี"><div><div class="brand-title">HELMET CHECKPOINT</div><div class="brand-caption">INTELLIGENT SAFETY MONITOR</div></div></div>'+
   '<nav class="nav">'+links+'</nav>'+
   '<div class="sidebar-footer"><strong>EDUCATION PROTOTYPE</strong><span>Safety monitoring for campus use.<br>Not for law enforcement.</span></div>'+
   '</aside><main class="main"><header class="topbar">'+
