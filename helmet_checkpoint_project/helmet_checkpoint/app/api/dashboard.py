@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 from ..models import Detection
 from .common import login_required
 
@@ -9,13 +10,16 @@ dashboard_bp = Blueprint("dashboard", __name__)
 @dashboard_bp.get("/dashboard")
 @login_required
 def dashboard():
-    today = datetime.now(timezone.utc).date()
-    start_of_day = datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc)
-    end_of_day = start_of_day + timedelta(days=1)
+    # Dashboard "today" follows the campus timezone, not the server's UTC date.
+    campus_tz = ZoneInfo("Asia/Bangkok")
+    local_start = datetime.combine(
+        datetime.now(campus_tz).date(),
+        datetime.min.time(),
+        tzinfo=campus_tz,
+    )
+    start_of_day = local_start.astimezone(timezone.utc)
+    end_of_day = (local_start + timedelta(days=1)).astimezone(timezone.utc)
 
-    # Use a timestamp range instead of comparing DATE(...) with a string.
-    # This works consistently with PostgreSQL and SQLite and can use the
-    # occurred_at index.
     rows = (
         Detection.query
         .filter(
@@ -38,10 +42,11 @@ def dashboard():
             {
                 "id": x.id,
                 "camera": x.camera_name,
+                "camera_id": x.camera_id,
                 "class_name": x.class_name,
                 "confidence": x.confidence,
                 "time": x.occurred_at.isoformat(),
             }
-            for x in Detection.query.order_by(Detection.id.desc()).limit(8)
+            for x in Detection.query.order_by(Detection.occurred_at.desc()).limit(8)
         ],
     )

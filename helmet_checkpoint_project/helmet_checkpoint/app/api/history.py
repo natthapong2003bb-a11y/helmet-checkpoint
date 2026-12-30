@@ -1,5 +1,7 @@
 import io
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, current_app, jsonify, request, send_file
 
@@ -10,6 +12,17 @@ from ..services.google_drive import download_evidence
 from .common import login_required, admin_required
 
 history_bp = Blueprint("history", __name__)
+
+
+def _local_date_boundary(value, end=False):
+    """Convert a Bangkok calendar date to a UTC timestamp boundary."""
+    if not value:
+        return None
+    day = datetime.strptime(value, "%Y-%m-%d").date()
+    local = datetime.combine(day, datetime.min.time(), tzinfo=ZoneInfo("Asia/Bangkok"))
+    if end:
+        local += timedelta(days=1)
+    return local.astimezone(timezone.utc)
 
 
 def local_evidence_path(row):
@@ -73,15 +86,28 @@ def history():
     if camera_id:
         query = query.filter_by(camera_id=camera_id)
     if class_name:
+        if class_name not in ("no_helmet", "helmet", "motorcycle"):
+            return jsonify(error="คลาสที่เลือกไม่ถูกต้อง"), 400
         query = query.filter_by(class_name=class_name)
 
     try:
         confidence = float(request.args.get("confidence", 0))
-        query = query.filter(Detection.confidence >= confidence)
         page = max(1, int(request.args.get("page", 1)))
         size = min(100, max(1, int(request.args.get("size", 20))))
+        start_at = _local_date_boundary(request.args.get("from", "").strip())
+        end_at = _local_date_boundary(request.args.get("to", "").strip(), end=True)
+        if not 0 <= confidence <= 1:
+            raise ValueError("confidence")
+        if start_at and end_at and start_at >= end_at:
+            return jsonify(error="วันที่เริ่มต้นต้องไม่อยู่หลังวันที่สิ้นสุด"), 400
     except ValueError:
         return jsonify(error="ค่าตัวกรองไม่ถูกต้อง"), 400
+
+    query = query.filter(Detection.confidence >= confidence)
+    if start_at:
+        query = query.filter(Detection.occurred_at >= start_at)
+    if end_at:
+        query = query.filter(Detection.occurred_at < end_at)
 
     total = query.count()
     rows = (
@@ -115,6 +141,7 @@ def history():
             "class_name": row.class_name,
             "confidence": row.confidence,
             "time": row.occurred_at.isoformat(),
+            "track_id": row.track_id,
             "thumbnail": f"/api/history/{row.id}/thumbnail",
             "has_evidence": bool(local_evidence_path(row)) or row.id in drive_evidence_ids,
         })

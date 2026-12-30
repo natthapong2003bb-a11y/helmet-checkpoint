@@ -135,7 +135,9 @@ class CameraManager:
         if camera_id not in self.configs or self.configs[camera_id].get("mode") != "agent":
             return False
         with self.lock:
-            self.agent_status[camera_id] = status
+            current = dict(self.agent_status.get(camera_id, {}))
+            current.update(status)
+            self.agent_status[camera_id] = current
         return True
 
     def status(self):
@@ -148,18 +150,22 @@ class CameraManager:
             elif config.get("mode") == "agent":
                 state = dict(self.agent_status.get(camera_id, {
                     "online": False, "fps": 0, "last_frame": None,
-                    "reconnects": 0, "message": "รอการเชื่อมต่อ Camera Agent",
+                    "last_heartbeat": None, "reconnects": 0,
+                    "message": "รอการเชื่อมต่อ Camera Agent",
                 }))
-                last_frame = state.get("last_frame")
-                if state.get("online") and last_frame:
-                    try:
-                        last_seen = datetime.fromisoformat(last_frame)
-                        if last_seen.tzinfo is None:
-                            last_seen = last_seen.replace(tzinfo=timezone.utc)
-                        if (now - last_seen).total_seconds() > 20:
-                            state.update(online=False, message="Camera Agent ขาดการติดต่อ")
-                    except (TypeError, ValueError):
-                        state.update(online=False, message="เวลา Heartbeat ไม่ถูกต้อง")
+                last_heartbeat = state.get("last_heartbeat")
+                if state.get("online"):
+                    if not last_heartbeat:
+                        state.update(online=False, message="ยังไม่ได้รับ Heartbeat จาก Camera Agent")
+                    else:
+                        try:
+                            last_seen = datetime.fromisoformat(last_heartbeat)
+                            if last_seen.tzinfo is None:
+                                last_seen = last_seen.replace(tzinfo=timezone.utc)
+                            if (now - last_seen).total_seconds() > 20:
+                                state.update(online=False, message="Camera Agent ขาดการติดต่อ")
+                        except (TypeError, ValueError):
+                            state.update(online=False, message="เวลา Heartbeat ไม่ถูกต้อง")
             else:
                 state = {"online": False, "fps": 0, "last_frame": None,
                          "reconnects": 0, "message": "ปิดใช้งาน"}
