@@ -147,7 +147,7 @@ async function render(){
 function showEvidence(id){
  const existing=document.getElementById('evidence-modal');if(existing)existing.remove();
  const modal=document.createElement('div');modal.className='evidence-modal';modal.id='evidence-modal';
- modal.innerHTML='<div class="evidence-dialog" role="dialog" aria-modal="true" aria-label="Evidence preview"><div class="evidence-head"><div><div class="section-kicker">DETECTION EVIDENCE</div><strong>Event #'+Number(id)+'</strong></div><button class="button-secondary" id="close-evidence" aria-label="Close preview">Close</button></div><img src="/api/history/'+Number(id)+'/thumbnail" alt="Evidence image for event '+Number(id)+'"><div class="evidence-actions"><a class="button-link" href="/api/history/'+Number(id)+'/download">Download image</a></div></div>';
+ modal.innerHTML='<div class="evidence-dialog" role="dialog" aria-modal="true" aria-label="Evidence preview"><div class="evidence-head"><div><div class="section-kicker">DETECTION EVIDENCE</div><strong>Event #'+Number(id)+'</strong></div><button class="button-secondary" id="close-evidence" aria-label="Close preview">Close</button></div><img src="/api/history/'+Number(id)+'/thumbnail" alt="Evidence image for event '+Number(id)+'"><div class="evidence-actions">'+(state.me.role==='admin'?'<a class="button-link" href="/api/history/'+Number(id)+'/download">Download image</a>':'')+'</div></div>';
  document.body.appendChild(modal);modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});
  document.getElementById('close-evidence').onclick=()=>modal.remove();
 }

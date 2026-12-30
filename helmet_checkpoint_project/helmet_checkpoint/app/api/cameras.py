@@ -14,7 +14,8 @@ def cameras():
     cameras = camera_manager.status()
     for camera in cameras:
         frame_status = get_frame_status(camera["id"])
-        camera["preview_online"] = frame_status["available"] if camera.get("mode") == "agent" else camera.get("online", False)
+        is_agent = camera_manager.configs.get(camera["id"], {}).get("mode") == "agent"
+        camera["preview_online"] = frame_status["available"] if is_agent else camera.get("online", False)
         camera["preview_age_seconds"] = frame_status["age_seconds"]
     return jsonify(cameras=cameras)
 

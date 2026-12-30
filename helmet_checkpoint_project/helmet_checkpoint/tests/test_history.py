@@ -89,3 +89,46 @@ def test_history_marks_helmet_event_without_evidence(client):
 
     thumbnail_response = client.get(f"/api/history/{detection_id}/thumbnail")
     assert thumbnail_response.status_code == 404
+
+
+
+def test_history_filters_by_bangkok_date_and_confidence(client):
+    from datetime import datetime, timezone
+
+    login_admin(client)
+    with client.application.app_context():
+        rows = [
+            Detection(
+                camera_id="CAM_01",
+                camera_name="Test Camera",
+                class_name="no_helmet",
+                confidence=0.91,
+                evidence_path=None,
+                occurred_at=datetime(2026, 12, 29, 16, 59, tzinfo=timezone.utc),
+            ),
+            Detection(
+                camera_id="CAM_01",
+                camera_name="Test Camera",
+                class_name="no_helmet",
+                confidence=0.88,
+                evidence_path=None,
+                occurred_at=datetime(2026, 12, 29, 17, 5, tzinfo=timezone.utc),
+            ),
+            Detection(
+                camera_id="CAM_01",
+                camera_name="Test Camera",
+                class_name="no_helmet",
+                confidence=0.40,
+                evidence_path=None,
+                occurred_at=datetime(2026, 12, 29, 17, 10, tzinfo=timezone.utc),
+            ),
+        ]
+        db.session.add_all(rows)
+        db.session.commit()
+
+    response = client.get(
+        "/api/history?from=2026-12-30&to=2026-12-30&confidence=0.5"
+    )
+    assert response.status_code == 200
+    assert response.json["total"] == 1
+    assert response.json["items"][0]["confidence"] == 0.88

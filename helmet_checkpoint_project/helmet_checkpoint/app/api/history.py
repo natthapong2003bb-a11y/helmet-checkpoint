@@ -141,6 +141,7 @@ def history():
             "class_name": row.class_name,
             "confidence": row.confidence,
             "time": row.occurred_at.isoformat(),
+            "track_id": row.track_id,
             "thumbnail": f"/api/history/{row.id}/thumbnail",
             "has_evidence": bool(local_evidence_path(row)) or row.id in drive_evidence_ids,
         })
