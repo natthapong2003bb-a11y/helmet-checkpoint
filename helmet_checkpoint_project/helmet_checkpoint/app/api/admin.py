@@ -66,8 +66,10 @@ def report_csv():
 
     output=io.StringIO(); writer=csv.writer(output)
     writer.writerow(["รหัส","กล้อง","คลาส","ความมั่นใจ","เวลา"])
+    class_labels = {"no_helmet": "ไม่สวมหมวก", "helmet": "สวมหมวก", "motorcycle": "รถจักรยานยนต์"}
     for x in query.order_by(Detection.occurred_at.desc()).all():
-        writer.writerow([x.id,x.camera_name,x.class_name,x.confidence,x.occurred_at.isoformat()])
+        writer.writerow([x.id, x.camera_name, class_labels.get(x.class_name, x.class_name),
+                         x.confidence, x.occurred_at.isoformat()])
     audit("REPORT_EXPORT","ส่งออกรายงาน CSV")
     from flask import Response
     return Response("\ufeff"+output.getvalue(),mimetype="text/csv; charset=utf-8",
