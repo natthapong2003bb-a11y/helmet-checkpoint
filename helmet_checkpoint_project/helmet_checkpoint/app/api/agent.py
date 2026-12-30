@@ -62,6 +62,12 @@ def receive_preview():
     if image is None:
         return jsonify(error="ข้อมูลไม่ใช่ภาพ JPEG ที่รองรับ"), 400
     save_frame(payload["camera_id"], raw)
+    camera_manager.update_agent_status(payload["camera_id"], {
+        "online": True,
+        "last_frame": datetime.now(timezone.utc).isoformat(),
+        "preview_available": True,
+        "message": "ได้รับภาพสดจาก Camera Agent",
+    })
     return jsonify(ok=True)
 
 
@@ -77,7 +83,7 @@ def heartbeat():
     online = agent_state == "online"
     camera_manager.update_agent_status(payload["camera_id"], {
         "online": online, "fps": 0,
-        "last_frame": datetime.now(timezone.utc).isoformat(),
+        "last_heartbeat": datetime.now(timezone.utc).isoformat(),
         "reconnects": 0,
         "message": "Camera Agent เชื่อมต่อแล้ว" if online else "Camera Agent แจ้งว่ากล้องออฟไลน์",
     })

@@ -3,7 +3,7 @@ import time
 from flask import Blueprint, Response, jsonify
 from .common import login_required, admin_required
 from ..services.camera_manager import camera_manager
-from ..services.agent_stream import get_frame
+from ..services.agent_stream import get_frame, get_frame_status
 
 cameras_bp = Blueprint("cameras", __name__)
 
@@ -11,7 +11,12 @@ cameras_bp = Blueprint("cameras", __name__)
 @cameras_bp.get("/cameras")
 @login_required
 def cameras():
-    return jsonify(cameras=camera_manager.status())
+    cameras = camera_manager.status()
+    for camera in cameras:
+        frame_status = get_frame_status(camera["id"])
+        camera["preview_online"] = frame_status["available"] if camera.get("mode") == "agent" else camera.get("online", False)
+        camera["preview_age_seconds"] = frame_status["age_seconds"]
+    return jsonify(cameras=cameras)
 
 
 @cameras_bp.get("/cameras/<camera_id>/stream")
@@ -20,7 +25,7 @@ def stream(camera_id):
     worker = camera_manager.get(camera_id)
 
     def generate():
-        frame_interval = 0.15  # Cap MJPEG output to avoid repeatedly sending the same frame.
+        frame_interval = 0.15
         while True:
             started = time.monotonic()
             if worker:
@@ -32,13 +37,13 @@ def stream(camera_id):
                     ".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75]
                 )
                 if ok:
-                    yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + buf.tobytes() + b"\r\n"
+                    yield b"--frame\\r\\nContent-Type: image/jpeg\\r\\n\\r\\n" + buf.tobytes() + b"\\r\\n"
             else:
                 frame_bytes = get_frame(camera_id)
                 if frame_bytes is None:
                     time.sleep(0.2)
                     continue
-                yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + frame_bytes + b"\r\n"
+                yield b"--frame\\r\\nContent-Type: image/jpeg\\r\\n\\r\\n" + frame_bytes + b"\\r\\n"
 
             remaining = frame_interval - (time.monotonic() - started)
             if remaining > 0:

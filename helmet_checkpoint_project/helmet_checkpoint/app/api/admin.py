@@ -1,5 +1,7 @@
 import csv, io, os, shutil, sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from flask import Blueprint, jsonify, request, current_app, send_file
 from .. import db
 from ..models import User, AuditLog, Detection
@@ -36,9 +38,35 @@ def clear_audit():
 @admin_bp.get("/admin/report.csv")
 @admin_required
 def report_csv():
+    query = Detection.query
+    camera_id = request.args.get("camera", "").strip()
+    class_name = request.args.get("class", "").strip()
+    start_raw = request.args.get("from", "").strip()
+    end_raw = request.args.get("to", "").strip()
+    try:
+        if class_name and class_name not in ("no_helmet", "helmet", "motorcycle"):
+            raise ValueError("class")
+        if camera_id:
+            query = query.filter_by(camera_id=camera_id)
+        if class_name:
+            query = query.filter_by(class_name=class_name)
+        campus_tz = ZoneInfo("Asia/Bangkok")
+        if start_raw:
+            day = datetime.strptime(start_raw, "%Y-%m-%d").date()
+            start = datetime.combine(day, datetime.min.time(), tzinfo=campus_tz).astimezone(timezone.utc)
+            query = query.filter(Detection.occurred_at >= start)
+        if end_raw:
+            day = datetime.strptime(end_raw, "%Y-%m-%d").date()
+            end = (datetime.combine(day, datetime.min.time(), tzinfo=campus_tz) + timedelta(days=1)).astimezone(timezone.utc)
+            query = query.filter(Detection.occurred_at < end)
+        if start_raw and end_raw and start_raw > end_raw:
+            raise ValueError("date range")
+    except ValueError:
+        return jsonify(error="ค่าตัวกรองรายงานไม่ถูกต้อง"), 400
+
     output=io.StringIO(); writer=csv.writer(output)
     writer.writerow(["รหัส","กล้อง","คลาส","ความมั่นใจ","เวลา"])
-    for x in Detection.query.order_by(Detection.occurred_at.desc()).all():
+    for x in query.order_by(Detection.occurred_at.desc()).all():
         writer.writerow([x.id,x.camera_name,x.class_name,x.confidence,x.occurred_at.isoformat()])
     audit("REPORT_EXPORT","ส่งออกรายงาน CSV")
     from flask import Response
