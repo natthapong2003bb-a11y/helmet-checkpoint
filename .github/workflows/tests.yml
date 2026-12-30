@@ -28,5 +28,7 @@ jobs:
         run: pip install -r requirements.txt
       - name: Compile Camera Agent
         run: python -m compileall -q ../camera_agent
+      - name: Check web interface JavaScript syntax
+        run: node --check static/js/app.js
       - name: Run tests
         run: pytest -q

@@ -36,7 +36,7 @@ function shell(content,title){
  const initials=String(state.me.username||'U').slice(0,1).toUpperCase();
  const role=admin?'ผู้ดูแลระบบ':'ผู้ปฏิบัติงาน';
  app.innerHTML='<div class="shell"><aside class="sidebar" id="sidebar">'+
-  '<div class="brand-lockup"><img class="brand-mark" src="/static/img/college-logo.webp" alt="ตราวิทยาลัยการอาชีวศึกษาปทุมธานี"><div><div class="brand-title">HELMET CHECKPOINT</div><div class="brand-caption">INTELLIGENT SAFETY MONITOR</div></div></div>'+
+  '<div class="brand-lockup"><img class="brand-mark" src="/static/img/college-logo.webp" alt="ตราวิทยาลัยการอาชีวศึกษาปทุมธานี"><div><div class="brand-title">HELMET CHECKPOINT</div><div class="brand-caption">ระบบเฝ้าระวังความปลอดภัยอัจฉริยะ</div></div></div>'+
   '<nav class="nav">'+links+'</nav>'+
   '<div class="sidebar-footer"><strong>ระบบต้นแบบเพื่อการศึกษา</strong><span>ระบบตรวจสอบความปลอดภัยภายในวิทยาลัย<br>ไม่ใช้เพื่อการบังคับใช้กฎหมาย</span></div>'+
   '</aside><main class="main"><header class="topbar">'+
